@@ -6,6 +6,7 @@
 
 #include <render/shader.h>
 #include "skybox.h"
+#include "terrain.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
@@ -36,6 +37,10 @@ static float FoV = 45.0f;
 static float zNear = 0.5f;
 static float zFar = 1000.0f;
 
+// Sun taking direction from skybox
+static glm::vec3 sunDirection(0.16f, 0.47f, 0.87f);
+static glm::vec3 sunIntensity(5.0f, 4.8f, 4.5f);
+
 // View control
 static float viewAzimuth = glm::radians(-90.0f);
 static float viewPolar = glm::radians(90.0f);
@@ -54,6 +59,9 @@ int main() {
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
 	glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE); // For MacOS
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+
+	// Hide window while loading
+	glfwWindowHint(GLFW_VISIBLE, GL_FALSE);
 
 	// Open a window and create its OpenGL context
 	window = glfwCreateWindow(windowWidth, windowHeight, "Final Project", NULL, NULL);
@@ -94,6 +102,11 @@ int main() {
 	Skybox sky{};
 	sky.initialize();
 
+	// Terrain
+	Terrain terrain{};
+	terrain.initialize();
+	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
+
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 
@@ -122,6 +135,9 @@ int main() {
 		sky.render(skyVP);
 		glDepthMask(GL_TRUE);
 
+		terrain.update(eye_center);
+		terrain.render(vp, sunDirection, sunIntensity);
+
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
 		frames++;
@@ -138,6 +154,11 @@ int main() {
 
 		// Swap buffers
 		glfwSwapBuffers(window);
+
+		// Show window only when first frame is drawn
+		if (!glfwGetWindowAttrib(window, GLFW_VISIBLE))
+			glfwShowWindow(window);
+
 		glfwPollEvents();
 
 	} // Check if the ESC key was pressed or the window was closed
@@ -145,6 +166,7 @@ int main() {
 
 	// Clean up
 	sky.cleanup();
+	terrain.cleanup();
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
