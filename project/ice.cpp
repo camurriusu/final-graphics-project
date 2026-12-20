@@ -7,7 +7,7 @@
 // Stay within loaded terrain
 static constexpr float HALF_SIZE = VIEW_CHUNKS * CHUNK_SIZE;
 
-void Ice::initialize(const GLuint textures[3]) {
+void Ice::initialize(const GLuint textures[5]) {
 	constexpr GLfloat vertex_buffer_data[12] = {
 		-HALF_SIZE, 0.0f, HALF_SIZE,
 		HALF_SIZE, 0.0f, HALF_SIZE,
@@ -43,8 +43,8 @@ void Ice::initialize(const GLuint textures[3]) {
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
 
-	const char *samplerNames[3] = {"iceTexture", "iceNormalMap", "skyTexture"};
-	for (int i = 0; i < 3; ++i) {
+	const char *samplerNames[5] = {"iceTexture", "frostTexture", "iceNormalMap", "frostNormalMap", "skyTexture"};
+	for (int i = 0; i < 5; ++i) {
 		samplerIDs[i] = glGetUniformLocation(programID, samplerNames[i]);
 		textureIDs[i] = textures[i];
 	}
@@ -62,7 +62,7 @@ void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition,
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
 
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 5; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);
 		glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
 		glUniform1i(samplerIDs[i], i);

@@ -137,15 +137,17 @@ int main() {
 
 	// Terrain
 	Terrain terrain{};
-	GLuint terrainTextures[9] = {
+	GLuint terrainTextures[11] = {
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB),
 		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_diff_2k.jpg", GL_SRGB),
+		LoadTextureTileBox("../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Normal.png", GL_RGB, true),
 		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB),
+		LoadTextureTileBox("../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RGB),
 	};
 	terrain.initialize(terrainTextures);
@@ -153,9 +155,11 @@ int main() {
 
 	// Ice
 	Ice ice{};
-	GLuint iceTextures[3] = {
+	GLuint iceTextures[5] = {
 		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_color_2k.jpg", GL_SRGB),
+		LoadTextureTileBox("../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_BaseColor.png", GL_SRGB),
 		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_normal_opengl_2k.png", GL_RGB),
+		LoadTextureTileBox("../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_Normal.png", GL_RGB, true),
 		sky.textureID,
 	};
 	ice.initialize(iceTextures);
@@ -222,8 +226,8 @@ int main() {
 	sky.cleanup();
 	terrain.cleanup();
 	ice.cleanup();
-	glDeleteTextures(9, terrainTextures);
-	glDeleteTextures(2, iceTextures);
+	glDeleteTextures(11, terrainTextures);
+	glDeleteTextures(4, iceTextures);
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();

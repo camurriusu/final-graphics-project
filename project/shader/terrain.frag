@@ -7,16 +7,19 @@ out vec3 finalColor;
 
 uniform vec3 sunDirection;
 uniform vec3 sunIntensity;
+uniform float iceHeight;
 
 uniform sampler2D rockTexture;
 uniform sampler2D darkRockTexture;
 uniform sampler2D snowTexture;
 uniform sampler2D snowFloorTexture;
+uniform sampler2D gravelTexture;
 
 uniform sampler2D rockNormalMap;
 uniform sampler2D darkRockNormalMap;
 uniform sampler2D snowNormalMap;
 uniform sampler2D snowFloorNormalMap;
+uniform sampler2D gravelNormalMap;
 uniform sampler2D rockHeightMap;
 
 const float PI = 3.14159265359;
@@ -27,6 +30,8 @@ const float ROCK_PATCH_SIZE = 40.0;
 const float SNOW_BRIGHTNESS = 2.2;
 const vec3 SNOW_FLOOR_BRIGHTNESS = vec3(5.7, 5.7, 6.3);
 const float SNOW_PATCH_SIZE = 20.0;
+const float GRAVEL_BRIGHTNESS = 1.7;
+const float SHORE_HEIGHT = 1.0;
 const float EDGE_ROUGHNESS = 0.3;
 const float ROCK_AVERAGE_HEIGHT = 0.58;
 const float BUMP_STRENGTH = 5.0;
@@ -81,17 +86,19 @@ void main()
 
 	// Textures
 	vec2 uv = worldPosition.xz / TILE_SIZE;
-	vec3 rock, darkRock, snow, snowFloor, rockHeight;
-	vec2 rockTilt, darkRockTilt, snowTilt, snowFloorTilt;
+	vec3 rock, darkRock, snow, snowFloor, gravel, rockHeight;
+	vec2 rockTilt, darkRockTilt, snowTilt, snowFloorTilt, gravelTilt;
 	sampleRotated(rockTexture, rockNormalMap, uv, rock, rockTilt);
 	sampleRotated(darkRockTexture, darkRockNormalMap, uv, darkRock, darkRockTilt);
 	sampleRotated(rockHeightMap, rockNormalMap, uv, rockHeight, rockTilt);
 	sampleRotated(snowTexture, snowNormalMap, uv, snow, snowTilt);
 	sampleRotated(snowFloorTexture, snowFloorNormalMap, uv, snowFloor, snowFloorTilt);
+	sampleRotated(gravelTexture, gravelNormalMap, uv, gravel, gravelTilt);
 	rock *= ROCK_BRIGHTNESS;
 	darkRock *= DARK_ROCK_BRIGHTNESS;
 	snow *= SNOW_BRIGHTNESS;
 	snowFloor *= SNOW_FLOOR_BRIGHTNESS;
+	gravel *= GRAVEL_BRIGHTNESS;
 
 	// Mix both rock textures in patches
 	float darkRockAmount = smoothstep(0.4, 0.6, noise(worldPosition.xz / ROCK_PATCH_SIZE));
@@ -103,16 +110,24 @@ void main()
 	snow = mix(snow, snowFloor, floorAmount);
 	snowTilt = mix(snowTilt, snowFloorTilt, floorAmount);
 
+	// Gravel on lake shores, with uneven width
+	float shoreHeight = worldPosition.y - iceHeight;
+	shoreHeight += (noise(worldPosition.xz / 8.0) - 0.5) * 2.0;
+	shoreHeight += (rockHeight.r - ROCK_AVERAGE_HEIGHT) * 3.0;
+	float gravelAmount = 1.0 - smoothstep(SHORE_HEIGHT - 0.3, SHORE_HEIGHT + 0.3, shoreHeight);
+	vec3 ground = mix(snow, gravel, gravelAmount);
+	vec2 groundTilt = mix(snowTilt, gravelTilt, gravelAmount);
+
 	// Snow on flat ground and rock on steep slopes
 	float steepness = 1.0 - n.y;
 
 	// Snow stays in cracks and raised rock shows first
 	steepness += (rockHeight.r - ROCK_AVERAGE_HEIGHT) * EDGE_ROUGHNESS;
 	float rockAmount = smoothstep(0.13, 0.17, steepness);
-	vec3 color = mix(snow, rock, rockAmount);
+	vec3 color = mix(ground, rock, rockAmount);
 
 	// Normal mapping
-	vec2 tilt = mix(snowTilt, rockTilt, rockAmount);
+	vec2 tilt = mix(groundTilt, rockTilt, rockAmount);
 	n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * BUMP_STRENGTH);
 
 	// Lighting

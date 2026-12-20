@@ -12,17 +12,17 @@ struct Ice {
 	GLuint indexBufferID;
 
 	// Colour, normal map and sky
-	GLuint textureIDs[3];
+	GLuint textureIDs[5];
 
 	GLuint mvpMatrixID;
 	GLuint modelOffsetID;
 	GLuint cameraPositionID;
 	GLuint sunDirectionID;
 	GLuint sunIntensityID;
-	GLuint samplerIDs[3];
+	GLuint samplerIDs[5];
 	GLuint programID;
 
-	void initialize(const GLuint textures[3]);
+	void initialize(const GLuint textures[5]);
 	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const;
 	void cleanup() const;
 };

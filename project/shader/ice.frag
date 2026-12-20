@@ -9,17 +9,36 @@ uniform vec3 sunDirection;
 uniform vec3 sunIntensity;
 
 uniform sampler2D iceTexture;
+uniform sampler2D frostTexture;
 uniform sampler2D iceNormalMap;
+uniform sampler2D frostNormalMap;
 uniform sampler2D skyTexture;
 
 const float PI = 3.14159265359;
 const float TILE_SIZE = 24.0;
 const float ICE_BRIGHTNESS = 0.4;
+const float FROST_BRIGHTNESS = 0.9;
+const float FROST_PATCH_SIZE = 30.0;
 const float BUMP_STRENGTH = 0.05;
+const float FROST_BUMP_STRENGTH = 3.4;
 const float MIN_REFLECTION = 0.3;
 const float SHININESS = 1400.0;
 const float HIGHLIGHT_STRENGTH = 4.0;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
+
+// Random number from 0 to 1 for each tile
+float random(vec2 tile) {
+	return fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Smooth noise from 0 to 1
+float noise(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	float bottom = mix(random(cell), random(cell + vec2(1, 0)), f.x);
+	float top = mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), f.x);
+	return mix(bottom, top, f.y);
+}
 
 // Find sky colour in a direction, using same layout as skybox
 vec3 skyColor(vec3 d) {
@@ -48,9 +67,17 @@ void main()
 	vec2 uv = worldPosition.xz / TILE_SIZE;
 	vec3 color = mix(texture(iceTexture, uv).rgb, texture(iceTexture, uv * 0.23).rgb, 0.5) * ICE_BRIGHTNESS;
 
+	// Frost in patches with uneven edges
+	vec3 frost = texture(frostTexture, uv).rgb * FROST_BRIGHTNESS;
+	float frostAmount = noise(worldPosition.xz / FROST_PATCH_SIZE) * 0.7 + noise(worldPosition.xz / FROST_PATCH_SIZE * 4.0) * 0.3;
+	frostAmount = smoothstep(0.45, 0.7, frostAmount + (frost.r - 0.3) * 0.5);
+	color = mix(color, frost, frostAmount);
+
 	// Normal mapping
-	vec2 tilt = texture(iceNormalMap, uv).rg * 2.0 - 1.0;
-	vec3 n = normalize(vec3(tilt.x * BUMP_STRENGTH, 1.0, -tilt.y * BUMP_STRENGTH));
+	vec2 tilt = (texture(iceNormalMap, uv).rg * 2.0 - 1.0) * BUMP_STRENGTH;
+	vec2 frostTilt = (texture(frostNormalMap, uv).rg * 2.0 - 1.0) * FROST_BUMP_STRENGTH;
+	tilt = mix(tilt, frostTilt, frostAmount);
+	vec3 n = normalize(vec3(tilt.x, 1.0, -tilt.y));
 
 	// Lighting
 	vec3 l = normalize(sunDirection);
@@ -62,11 +89,14 @@ void main()
 	vec3 r = reflect(-e, n);
 	r.y = abs(r.y);
 	float fresnel = MIN_REFLECTION + (1.0 - MIN_REFLECTION) * pow(1.0 - max(dot(n,e), 0.0), 5.0);
-	v = mix(v, skyColor(r), fresnel);
+
+	// Frost is rough, so it reflects less
+	float smoothness = 1.0 - 0.8 * frostAmount;
+	v = mix(v, skyColor(r), fresnel * smoothness);
 
 	// Sun highlight (Blinn-Phong)
 	vec3 h = normalize(l + e);
-	v += sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS);
+	v += sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS) * smoothness;
 
 	// Tone mapping
 	vec3 c = v / (1.0 + v);

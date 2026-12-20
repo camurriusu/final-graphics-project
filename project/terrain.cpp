@@ -1,4 +1,5 @@
 #include "terrain.h"
+#include "ice.h"
 #include <render/shader.h>
 
 #include <glm/gtc/noise.hpp>
@@ -85,7 +86,7 @@ void TerrainChunk::cleanup() const {
 	glDeleteVertexArrays(1, &vertexArrayID);
 }
 
-void Terrain::initialize(const GLuint textures[9]) {
+void Terrain::initialize(const GLuint textures[11]) {
 	// Two triangles per cell, shared by all chunks
 	std::vector<GLuint> indices;
 	constexpr int row = CHUNK_CELLS + 1;
@@ -111,13 +112,14 @@ void Terrain::initialize(const GLuint textures[9]) {
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
+	iceHeightID = glGetUniformLocation(programID, "iceHeight");
 
-	const char *samplerNames[9] = {
-		"rockTexture", "darkRockTexture", "snowTexture", "snowFloorTexture",
-		"rockNormalMap", "darkRockNormalMap", "snowNormalMap", "snowFloorNormalMap",
+	const char *samplerNames[11] = {
+		"rockTexture", "darkRockTexture", "snowTexture", "snowFloorTexture", "gravelTexture",
+		"rockNormalMap", "darkRockNormalMap", "snowNormalMap", "snowFloorNormalMap", "gravelNormalMap",
 		"rockHeightMap"
 	};
-	for (int i = 0; i < 9; ++i) {
+	for (int i = 0; i < 11; ++i) {
 		samplerIDs[i] = glGetUniformLocation(programID, samplerNames[i]);
 		textureIDs[i] = textures[i];
 	}
@@ -166,8 +168,9 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirectio
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
+	glUniform1f(iceHeightID, ICE_HEIGHT);
 
-	for (int i = 0; i < 9; ++i) {
+	for (int i = 0; i < 11; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);
 		glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
 		glUniform1i(samplerIDs[i], i);
