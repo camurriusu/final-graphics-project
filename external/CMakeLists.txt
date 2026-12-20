@@ -2,6 +2,8 @@ if(MSVC AND NOT "${MSVC_VERSION}" LESS 1400)
 	add_definitions( "/MP" )
 endif()
 
+set(BUILD_SHARED_LIBS OFF)
+
 ### GLAD ### 
 
 add_subdirectory (glad-3.3)
@@ -13,10 +15,10 @@ include_directories(
 
 ### GLFW ###
 
-add_subdirectory (glfw-3.1.2)
+add_subdirectory (glfw-3.4)
 
 include_directories(
-	glfw-3.1.2/include/GLFW/
+	glfw-3.4/include/GLFW/
 )
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
