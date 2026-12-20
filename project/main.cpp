@@ -17,7 +17,13 @@ static GLFWwindow *window;
 static int windowWidth = 1024;
 static int windowHeight = 768;
 
+// Fullscreen state and saved window position and size
+static bool fullscreen = false;
+static int windowedX, windowedY, windowedWidth, windowedHeight;
+
 static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode);
+static void framebuffer_size_callback(GLFWwindow *window, int width, int height);
+static void toggleFullscreen();
 
 // OpenGL camera view parameters
 static glm::vec3 eye_center(0.0f, 5.0f, 20.0f);
@@ -27,11 +33,9 @@ static float FoV = 45.0f;
 static float zNear = 0.5f;
 static float zFar = 1000.0f;
 
-int main()
-{
+int main() {
 	// Initialise GLFW
-	if (!glfwInit())
-	{
+	if (!glfwInit()) {
 		std::cerr << "Failed to initialize GLFW." << std::endl;
 		return -1;
 	}
@@ -43,8 +47,7 @@ int main()
 
 	// Open a window and create its OpenGL context
 	window = glfwCreateWindow(windowWidth, windowHeight, "Final Project", NULL, NULL);
-	if (window == NULL)
-	{
+	if (window == NULL) {
 		std::cerr << "Failed to open a GLFW window." << std::endl;
 		glfwTerminate();
 		return -1;
@@ -54,14 +57,18 @@ int main()
 	// Ensure we can capture the escape key being pressed below
 	glfwSetInputMode(window, GLFW_STICKY_KEYS, GL_TRUE);
 	glfwSetKeyCallback(window, key_callback);
+	glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
 
 	// Load OpenGL functions, gladLoadGL returns the loaded version, 0 on error.
 	int version = gladLoadGL(glfwGetProcAddress);
-	if (version == 0)
-	{
+	if (version == 0) {
 		std::cerr << "Failed to initialize OpenGL context." << std::endl;
 		return -1;
 	}
+
+	// Start in fullscreen
+	glfwGetFramebufferSize(window, &windowWidth, &windowHeight);
+	toggleFullscreen();
 
 	// Background
 	glClearColor(0.5f, 0.7f, 0.9f, 0.0f);
@@ -75,7 +82,6 @@ int main()
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
-	projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
 
 	// Time and frame rate tracking
 	static double lastTime = glfwGetTime();
@@ -83,8 +89,7 @@ int main()
 	unsigned long frames = 0;
 
 	// Main loop
-	do
-	{
+	do {
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 		double currentTime = glfwGetTime();
@@ -92,6 +97,7 @@ int main()
 		lastTime = currentTime;
 
 		// Rendering
+		projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
 		viewMatrix = glm::lookAt(eye_center, lookat, up);
 		glm::mat4 vp = projectionMatrix * viewMatrix;
 
@@ -130,8 +136,38 @@ int main()
 	return 0;
 }
 
-static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode)
-{
+// Update viewport when window is resized
+static void framebuffer_size_callback(GLFWwindow *window, int width, int height) {
+	// Skip if minimised
+	if (width == 0 || height == 0)
+		return;
+
+	windowWidth = width;
+	windowHeight = height;
+	glViewport(0, 0, width, height);
+}
+
+// Switch between fullscreen and windowed
+static void toggleFullscreen() {
+	if (!fullscreen) {
+		// Save window position and size
+		glfwGetWindowPos(window, &windowedX, &windowedY);
+		glfwGetWindowSize(window, &windowedWidth, &windowedHeight);
+
+		GLFWmonitor *monitor = glfwGetPrimaryMonitor();
+		const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+		glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+	} else {
+		glfwSetWindowMonitor(window, NULL, windowedX, windowedY, windowedWidth, windowedHeight, 0);
+	}
+	fullscreen = !fullscreen;
+}
+
+// Handle key presses
+static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode) {
+	if (key == GLFW_KEY_F11 && action == GLFW_PRESS)
+		toggleFullscreen();
+
 	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
 		glfwSetWindowShouldClose(window, GL_TRUE);
 }
