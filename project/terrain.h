@@ -24,12 +24,19 @@ struct Terrain {
 	GLuint indexBufferID;
 	GLsizei indexCount;
 
+	GLuint rockTextureID;
+	GLuint snowTextureID;
+	GLuint snowFloorTextureID;
+
 	GLuint mvpMatrixID;
 	GLuint sunDirectionID;
 	GLuint sunIntensityID;
+	GLuint rockSamplerID;
+	GLuint snowSamplerID;
+	GLuint snowFloorSamplerID;
 	GLuint programID;
 
-	void initialize();
+	void initialize(GLuint rockTexture, GLuint snowTexture, GLuint snowFloorTexture);
 	void update(const glm::vec3 &cameraPosition);
 	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const;
 	void cleanup();
