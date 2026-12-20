@@ -20,6 +20,7 @@ include_directories(
 
 add_executable(final_project
 	project/main.cpp
+	project/skybox.cpp
 	project/render/shader.cpp
 )
 target_link_libraries(final_project

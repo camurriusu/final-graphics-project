@@ -4,6 +4,10 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <render/shader.h>
+#include "skybox.h"
+
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb/stb_image.h>
 
 #include <iostream>
 #include <iomanip>
@@ -65,6 +69,9 @@ int main()
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_CULL_FACE);
 
+	// Skybox
+	Skybox sky{};
+	sky.initialize();
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -88,6 +95,11 @@ int main()
 		viewMatrix = glm::lookAt(eye_center, lookat, up);
 		glm::mat4 vp = projectionMatrix * viewMatrix;
 
+		glm::mat4 skyVP = projectionMatrix * glm::mat4(glm::mat3(viewMatrix));
+		glDepthMask(GL_FALSE);
+		sky.render(skyVP);
+		glDepthMask(GL_TRUE);
+
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
 		frames++;
@@ -110,6 +122,7 @@ int main()
 	while (!glfwWindowShouldClose(window));
 
 	// Clean up
+	sky.cleanup();
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
