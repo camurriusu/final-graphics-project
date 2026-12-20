@@ -90,7 +90,7 @@ void TerrainChunk::cleanup() const {
 	glDeleteVertexArrays(1, &vertexArrayID);
 }
 
-void Terrain::initialize(const GLuint textures[7]) {
+void Terrain::initialize(const GLuint textures[9]) {
 	// Two triangles per cell, shared by all chunks
 	std::vector<GLuint> indices;
 	constexpr int row = CHUNK_CELLS + 1;
@@ -117,12 +117,12 @@ void Terrain::initialize(const GLuint textures[7]) {
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
 
-	const char *samplerNames[7] = {
-		"rockTexture", "snowTexture", "snowFloorTexture",
-		"rockNormalMap", "snowNormalMap", "snowFloorNormalMap",
+	const char *samplerNames[9] = {
+		"rockTexture", "darkRockTexture", "snowTexture", "snowFloorTexture",
+		"rockNormalMap", "darkRockNormalMap", "snowNormalMap", "snowFloorNormalMap",
 		"rockHeightMap"
 	};
-	for (int i = 0; i < 7; ++i) {
+	for (int i = 0; i < 9; ++i) {
 		samplerIDs[i] = glGetUniformLocation(programID, samplerNames[i]);
 		textureIDs[i] = textures[i];
 	}
@@ -172,7 +172,7 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirectio
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
 
-	for (int i = 0; i < 7; ++i) {
+	for (int i = 0; i < 9; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);
 		glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
 		glUniform1i(samplerIDs[i], i);

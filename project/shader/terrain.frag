@@ -9,10 +9,12 @@ uniform vec3 sunDirection;
 uniform vec3 sunIntensity;
 
 uniform sampler2D rockTexture;
+uniform sampler2D darkRockTexture;
 uniform sampler2D snowTexture;
 uniform sampler2D snowFloorTexture;
 
 uniform sampler2D rockNormalMap;
+uniform sampler2D darkRockNormalMap;
 uniform sampler2D snowNormalMap;
 uniform sampler2D snowFloorNormalMap;
 uniform sampler2D rockHeightMap;
@@ -20,15 +22,28 @@ uniform sampler2D rockHeightMap;
 const float PI = 3.14159265359;
 const float TILE_SIZE = 8.0;
 const float ROCK_BRIGHTNESS = 0.6;
+const vec3 DARK_ROCK_BRIGHTNESS = vec3(0.66, 0.85, 1.17);
+const float ROCK_PATCH_SIZE = 40.0;
 const float SNOW_BRIGHTNESS = 2.2;
+const vec3 SNOW_FLOOR_BRIGHTNESS = vec3(5.7, 5.7, 6.3);
+const float SNOW_PATCH_SIZE = 20.0;
 const float EDGE_ROUGHNESS = 0.3;
 const float ROCK_AVERAGE_HEIGHT = 0.58;
-const float BUMP_STRENGTH = 4.0;
+const float BUMP_STRENGTH = 5.0;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 
 // Random number from 0 to 1 for each tile
 float random(vec2 tile) {
 	return fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Smooth noise from 0 to 1
+float noise(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	float bottom = mix(random(cell), random(cell + vec2(1, 0)), f.x);
+	float top = mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), f.x);
+	return mix(bottom, top, f.y);
 }
 
 // Rotate texture and normal map randomly per tile and blend between neighbours
@@ -66,27 +81,38 @@ void main()
 
 	// Textures
 	vec2 uv = worldPosition.xz / TILE_SIZE;
-	vec3 rock, snow, snowFloor, rockHeight;
-	vec2 rockTilt, snowTilt, snowFloorTilt;
+	vec3 rock, darkRock, snow, snowFloor, rockHeight;
+	vec2 rockTilt, darkRockTilt, snowTilt, snowFloorTilt;
 	sampleRotated(rockTexture, rockNormalMap, uv, rock, rockTilt);
+	sampleRotated(darkRockTexture, darkRockNormalMap, uv, darkRock, darkRockTilt);
 	sampleRotated(rockHeightMap, rockNormalMap, uv, rockHeight, rockTilt);
 	sampleRotated(snowTexture, snowNormalMap, uv, snow, snowTilt);
 	sampleRotated(snowFloorTexture, snowFloorNormalMap, uv, snowFloor, snowFloorTilt);
 	rock *= ROCK_BRIGHTNESS;
+	darkRock *= DARK_ROCK_BRIGHTNESS;
 	snow *= SNOW_BRIGHTNESS;
-	snowFloor *= SNOW_BRIGHTNESS;
+	snowFloor *= SNOW_FLOOR_BRIGHTNESS;
+
+	// Mix both rock textures in patches
+	float darkRockAmount = smoothstep(0.4, 0.6, noise(worldPosition.xz / ROCK_PATCH_SIZE));
+	rock = mix(rock, darkRock, darkRockAmount);
+	rockTilt = mix(rockTilt, darkRockTilt, darkRockAmount);
+
+	// Mix both snow textures in patches
+	float floorAmount = smoothstep(0.3, 0.7, noise(worldPosition.xz / SNOW_PATCH_SIZE));
+	snow = mix(snow, snowFloor, floorAmount);
+	snowTilt = mix(snowTilt, snowFloorTilt, floorAmount);
 
 	// Snow on flat ground and rock on steep slopes
 	float steepness = 1.0 - n.y;
 
 	// Snow stays in cracks and raised rock shows first
 	steepness += (rockHeight.r - ROCK_AVERAGE_HEIGHT) * EDGE_ROUGHNESS;
-	float floorAmount = smoothstep(0.08, 0.12, steepness);
 	float rockAmount = smoothstep(0.13, 0.17, steepness);
-	vec3 color = mix(mix(snow, snowFloor, floorAmount), rock, rockAmount);
+	vec3 color = mix(snow, rock, rockAmount);
 
 	// Normal mapping
-	vec2 tilt = mix(mix(snowTilt, snowFloorTilt, floorAmount), rockTilt, rockAmount);
+	vec2 tilt = mix(snowTilt, rockTilt, rockAmount);
 	n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * BUMP_STRENGTH);
 
 	// Lighting

@@ -136,11 +136,13 @@ int main() {
 
 	// Terrain
 	Terrain terrain{};
-	GLuint terrainTextures[7] = {
+	GLuint terrainTextures[9] = {
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB),
+		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Normal.png", GL_RGB, true),
+		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RGB),
@@ -208,7 +210,7 @@ int main() {
 	// Clean up
 	sky.cleanup();
 	terrain.cleanup();
-	glDeleteTextures(7, terrainTextures);
+	glDeleteTextures(9, terrainTextures);
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
