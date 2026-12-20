@@ -11,7 +11,7 @@
 constexpr int CHUNK_CELLS = 50;
 constexpr float CELL_SIZE = 2.0f;
 constexpr float CHUNK_SIZE = CHUNK_CELLS * CELL_SIZE;
-constexpr int VIEW_CHUNKS = 7;
+constexpr int VIEW_CHUNKS = 5;
 
 float terrainHeight(float x, float z);
 
@@ -38,10 +38,16 @@ struct Terrain {
 	GLuint iceHeightID;
 	GLuint samplerIDs[11];
 	GLuint programID;
+	GLuint lightMatrixID;
+	GLuint shadowMapID;
+
+	GLuint depthProgramID;
+	GLuint depthMvpMatrixID;
 
 	void initialize(const GLuint textures[11]);
 	void update(const glm::vec3 &cameraPosition);
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const;
+	void renderDepth(const glm::mat4 &lightMatrix) const;
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, GLuint shadowMap) const;
 	void cleanup();
 };
 

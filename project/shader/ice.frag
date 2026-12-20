@@ -14,6 +14,10 @@ uniform sampler2D iceNormalMap;
 uniform sampler2D frostNormalMap;
 uniform sampler2D skyTexture;
 
+// Shadow mapping
+uniform sampler2D shadowMap;
+uniform mat4 lightSpaceMatrix;
+
 const float PI = 3.14159265359;
 const float TILE_SIZE = 24.0;
 const float ICE_BRIGHTNESS = 0.4;
@@ -24,6 +28,8 @@ const float FROST_BUMP_STRENGTH = 3.4;
 const float MIN_REFLECTION = 0.3;
 const float SHININESS = 1400.0;
 const float HIGHLIGHT_STRENGTH = 4.0;
+const float SHADOW_BIAS = 0.0005;
+const float MAX_BIAS_SCALE = 20.0;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 
 // Random number from 0 to 1 for each tile
@@ -38,6 +44,24 @@ float noise(vec2 p) {
 	float bottom = mix(random(cell), random(cell + vec2(1, 0)), f.x);
 	float top = mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), f.x);
 	return mix(bottom, top, f.y);
+}
+
+// Shadow mapping
+float shadowAmount(vec3 position, vec3 normal) {
+	vec4 lightClip = lightSpaceMatrix * vec4(position, 1.0);
+	vec3 proj = lightClip.xyz / lightClip.w * 0.5 + 0.5;
+
+	// Leave lit if outside light's view
+	if (proj.z > 1.0)
+		return 1.0;
+
+	// Larger bias where sunlight grazes the surface
+	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
+	float slope = sqrt(1.0 - cosTheta * cosTheta) / cosTheta;
+	float bias = SHADOW_BIAS * clamp(slope, 1.0, MAX_BIAS_SCALE);
+
+	float existingDepth = texture(shadowMap, proj.xy).r;
+	return (proj.z - bias > existingDepth) ? 0.0 : 1.0;
 }
 
 // Find sky colour in a direction, using same layout as skybox
@@ -82,7 +106,8 @@ void main()
 	// Lighting
 	vec3 l = normalize(sunDirection);
 	float cosineRule = max(dot(n,l), 0.0);
-	vec3 v = color * (ambient + cosineRule * sunIntensity / PI);
+	float shadow = shadowAmount(worldPosition, vec3(0.0, 1.0, 0.0));
+	vec3 v = color * (ambient + shadow * cosineRule * sunIntensity / PI);
 
 	// Reflect more sky at shallow angles
 	vec3 e = normalize(cameraPosition - worldPosition);
@@ -96,7 +121,7 @@ void main()
 
 	// Sun highlight (Blinn-Phong)
 	vec3 h = normalize(l + e);
-	v += sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS) * smoothness;
+	v += shadow * sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS) * smoothness;
 
 	// Tone mapping
 	vec3 c = v / (1.0 + v);

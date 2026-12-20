@@ -21,9 +21,11 @@ struct Ice {
 	GLuint sunIntensityID;
 	GLuint samplerIDs[5];
 	GLuint programID;
+	GLuint lightMatrixID;
+	GLuint shadowMapID;
 
 	void initialize(const GLuint textures[5]);
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const;
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, GLuint shadowMap) const;
 	void cleanup() const;
 };
 

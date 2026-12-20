@@ -13,6 +13,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
 
+#include <cmath>
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -30,6 +31,7 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 static void toggleFullscreen();
 static void cursor_callback(GLFWwindow *window, double xpos, double ypos);
 static void updateCamera(float deltaTime);
+static glm::mat4 sunLightMatrix(const glm::vec3 &centre);
 
 // OpenGL camera view parameters
 static glm::vec3 eye_center(0.0f, 5.0f, 20.0f);
@@ -41,6 +43,14 @@ static float zFar = 1000.0f;
 
 // Sun taking direction from skybox
 static glm::vec3 sunDirection(0.16f, 0.47f, 0.87f);
+// Shadow mapping
+static constexpr int SHADOW_MAP_SIZE = 8192;
+// Shadows cover part of the loaded terrain
+static constexpr float SHADOW_HALF_SIZE = VIEW_CHUNKS * CHUNK_SIZE * 0.4f;
+static constexpr float SHADOW_DEPTH = 500.0f;
+static GLuint depthFBO = 0;
+static GLuint depthTexture = 0;
+
 static glm::vec3 sunIntensity(5.0f, 4.8f, 4.5f);
 
 // View control
@@ -126,6 +136,27 @@ int main() {
 	// Get window size in pixels
 	glfwGetFramebufferSize(window, &windowWidth, &windowHeight);
 
+	// Create depth texture
+	glGenTextures(1, &depthTexture);
+	glBindTexture(GL_TEXTURE_2D, depthTexture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+	const GLfloat borderColor[] = {1.0f, 1.0f, 1.0f, 1.0f};
+	glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
+	glBindTexture(GL_TEXTURE_2D, 0);
+
+	// Create FBO and attach texture as depth buffer
+	glGenFramebuffers(1, &depthFBO);
+	glBindFramebuffer(GL_FRAMEBUFFER, depthFBO);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
+
+	glDrawBuffer(GL_NONE);
+	glReadBuffer(GL_NONE);
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
 	// Background
 	glClearColor(0.5f, 0.7f, 0.9f, 0.0f);
 
@@ -192,16 +223,32 @@ int main() {
 		viewMatrix = glm::lookAt(eye_center, lookat, up);
 		glm::mat4 vp = projectionMatrix * viewMatrix;
 
+		terrain.update(eye_center);
+		boulders.update(eye_center);
+
+		// Pass 1: depth from the sun
+		// Centre shadows on ground in front of camera
+		glm::vec3 shadowCentre = eye_center + glm::vec3(cos(viewAzimuth), 0.0f, sin(viewAzimuth)) * SHADOW_HALF_SIZE * 0.5f;
+		shadowCentre.y = terrainHeight(shadowCentre.x, shadowCentre.z);
+		glm::mat4 lightVP = sunLightMatrix(shadowCentre);
+		glBindFramebuffer(GL_FRAMEBUFFER, depthFBO);
+		glViewport(0, 0, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+		glClear(GL_DEPTH_BUFFER_BIT);
+		terrain.renderDepth(lightVP);
+		boulders.renderDepth(lightVP);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+		// Pass 2: scene from the camera
+		glViewport(0, 0, windowWidth, windowHeight);
+
 		glm::mat4 skyVP = projectionMatrix * glm::mat4(glm::mat3(viewMatrix));
 		glDepthMask(GL_FALSE);
 		sky.render(skyVP);
 		glDepthMask(GL_TRUE);
 
-		terrain.update(eye_center);
-		terrain.render(vp, sunDirection, sunIntensity);
-		boulders.update(eye_center);
-		boulders.render(vp, sunDirection, sunIntensity);
-		ice.render(vp, eye_center, sunDirection, sunIntensity);
+		terrain.render(vp, sunDirection, sunIntensity, lightVP, depthTexture);
+		boulders.render(vp, sunDirection, sunIntensity, lightVP, depthTexture);
+		ice.render(vp, eye_center, sunDirection, sunIntensity, lightVP, depthTexture);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
@@ -236,6 +283,8 @@ int main() {
 	boulders.cleanup();
 	glDeleteTextures(11, terrainTextures);
 	glDeleteTextures(4, iceTextures);
+	glDeleteFramebuffers(1, &depthFBO);
+	glDeleteTextures(1, &depthTexture);
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
@@ -268,6 +317,24 @@ static void toggleFullscreen() {
 		glfwSetWindowMonitor(window, NULL, windowedX, windowedY, windowedWidth, windowedHeight, 0);
 	}
 	fullscreen = !fullscreen;
+}
+
+// Sun's view and projection for shadow map
+static glm::mat4 sunLightMatrix(const glm::vec3 &centre) {
+	// Fixed direction so the view never rotates
+	const glm::mat4 lightView = glm::lookAt(sunDirection, glm::vec3(0.0f), up);
+
+	// Snap to texels to stop flickering
+	glm::vec3 c = glm::vec3(lightView * glm::vec4(centre, 1.0f));
+	const float texel = 2.0f * SHADOW_HALF_SIZE / SHADOW_MAP_SIZE;
+	c.x = std::floor(c.x / texel) * texel;
+	c.y = std::floor(c.y / texel) * texel;
+
+	const glm::mat4 lightProjection = glm::ortho(
+		c.x - SHADOW_HALF_SIZE, c.x + SHADOW_HALF_SIZE,
+		c.y - SHADOW_HALF_SIZE, c.y + SHADOW_HALF_SIZE,
+		-c.z - SHADOW_DEPTH, -c.z + SHADOW_DEPTH);
+	return lightProjection * lightView;
 }
 
 // Look around with mouse

@@ -22,6 +22,10 @@ uniform sampler2D snowFloorNormalMap;
 uniform sampler2D gravelNormalMap;
 uniform sampler2D rockHeightMap;
 
+// Shadow mapping
+uniform sampler2D shadowMap;
+uniform mat4 lightSpaceMatrix;
+
 const float PI = 3.14159265359;
 const float TILE_SIZE = 8.0;
 const float ROCK_BRIGHTNESS = 0.6;
@@ -35,6 +39,8 @@ const float SHORE_HEIGHT = 1.0;
 const float EDGE_ROUGHNESS = 0.3;
 const float ROCK_AVERAGE_HEIGHT = 0.58;
 const float BUMP_STRENGTH = 5.0;
+const float SHADOW_BIAS = 0.0005;
+const float MAX_BIAS_SCALE = 20.0;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 
 // Random number from 0 to 1 for each tile
@@ -49,6 +55,24 @@ float noise(vec2 p) {
 	float bottom = mix(random(cell), random(cell + vec2(1, 0)), f.x);
 	float top = mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), f.x);
 	return mix(bottom, top, f.y);
+}
+
+// Shadow mapping
+float shadowAmount(vec3 position, vec3 normal) {
+	vec4 lightClip = lightSpaceMatrix * vec4(position, 1.0);
+	vec3 proj = lightClip.xyz / lightClip.w * 0.5 + 0.5;
+
+	// Leave lit if outside light's view
+	if (proj.z > 1.0)
+		return 1.0;
+
+	// Larger bias where sunlight grazes the surface
+	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
+	float slope = sqrt(1.0 - cosTheta * cosTheta) / cosTheta;
+	float bias = SHADOW_BIAS * clamp(slope, 1.0, MAX_BIAS_SCALE);
+
+	float existingDepth = texture(shadowMap, proj.xy).r;
+	return (proj.z - bias > existingDepth) ? 0.0 : 1.0;
 }
 
 // Rotate texture and normal map randomly per tile and blend between neighbours
@@ -133,7 +157,8 @@ void main()
 	// Lighting
 	vec3 l = normalize(sunDirection);
 	float cosineRule = max(dot(n,l), 0.0);
-	vec3 v = color * (ambient + cosineRule * sunIntensity / PI);
+	float shadow = shadowAmount(worldPosition, normalize(worldNormal));
+	vec3 v = color * (ambient + shadow * cosineRule * sunIntensity / PI);
 
 	// Tone mapping
 	vec3 c = v / (1.0 + v);

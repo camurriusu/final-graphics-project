@@ -46,10 +46,16 @@ struct Boulders {
 	GLuint snowSamplerID;
 	GLuint snowTextureID;
 	GLuint programID;
+	GLuint lightMatrixID;
+	GLuint shadowMapID;
+
+	GLuint depthProgramID;
+	GLuint depthMvpMatrixID;
 
 	void initialize(GLuint snowTexture);
 	void update(const glm::vec3 &cameraPosition);
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const;
+	void renderDepth(const glm::mat4 &lightMatrix) const;
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, GLuint shadowMap) const;
 	void cleanup() const;
 };
 

@@ -42,6 +42,8 @@ void Ice::initialize(const GLuint textures[5]) {
 	cameraPositionID = glGetUniformLocation(programID, "cameraPosition");
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
+	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
+	shadowMapID = glGetUniformLocation(programID, "shadowMap");
 
 	const char *samplerNames[5] = {"iceTexture", "frostTexture", "iceNormalMap", "frostNormalMap", "skyTexture"};
 	for (int i = 0; i < 5; ++i) {
@@ -50,7 +52,7 @@ void Ice::initialize(const GLuint textures[5]) {
 	}
 }
 
-void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const {
+void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap) const {
 	glUseProgram(programID);
 
 	// Follow camera so ice never ends
@@ -61,6 +63,11 @@ void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition,
 	glUniform3fv(cameraPositionID, 1, &cameraPosition[0]);
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
+
+	glUniformMatrix4fv(lightMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
+	glActiveTexture(GL_TEXTURE5);
+	glBindTexture(GL_TEXTURE_2D, shadowMap);
+	glUniform1i(shadowMapID, 5);
 
 	for (int i = 0; i < 5; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);

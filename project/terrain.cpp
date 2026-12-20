@@ -112,6 +112,12 @@ void Terrain::initialize(const GLuint textures[11]) {
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
+	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
+	shadowMapID = glGetUniformLocation(programID, "shadowMap");
+
+	depthProgramID = LoadShadersFromFile("../project/shader/depth.vert", "../project/shader/depth.frag");
+	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
+	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
 	iceHeightID = glGetUniformLocation(programID, "iceHeight");
 
 	const char *samplerNames[11] = {
@@ -162,13 +168,29 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 	}
 }
 
-void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const {
+void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
+	glUseProgram(depthProgramID);
+	glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
+
+	for (const auto &chunk : chunks) {
+		glBindVertexArray(chunk.second.vertexArrayID);
+		glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, (void*)0);
+	}
+	glBindVertexArray(0);
+}
+
+void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap) const {
 	glUseProgram(programID);
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
 	glUniform1f(iceHeightID, ICE_HEIGHT);
+
+	glUniformMatrix4fv(lightMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
+	glActiveTexture(GL_TEXTURE11);
+	glBindTexture(GL_TEXTURE_2D, shadowMap);
+	glUniform1i(shadowMapID, 11);
 
 	for (int i = 0; i < 11; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);
@@ -189,4 +211,5 @@ void Terrain::cleanup() {
 	chunks.clear();
 	glDeleteBuffers(1, &indexBufferID);
 	glDeleteProgram(programID);
+	glDeleteProgram(depthProgramID);
 }

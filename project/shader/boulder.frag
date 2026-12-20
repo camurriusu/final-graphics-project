@@ -13,12 +13,36 @@ uniform sampler2D textureSampler;
 uniform sampler2D normalMap;
 uniform sampler2D snowTexture;
 
+// Shadow mapping
+uniform sampler2D shadowMap;
+uniform mat4 lightSpaceMatrix;
+
 const float PI = 3.14159265359;
 const float BRIGHTNESS = 0.25;
 const float BUMP_STRENGTH = 1.5;
 const float SNOW_BRIGHTNESS = 2.2;
 const float SNOW_TILE_SIZE = 8.0;
+const float SHADOW_BIAS = 0.0005;
+const float MAX_BIAS_SCALE = 20.0;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
+
+// Shadow mapping
+float shadowAmount(vec3 position, vec3 normal) {
+	vec4 lightClip = lightSpaceMatrix * vec4(position, 1.0);
+	vec3 proj = lightClip.xyz / lightClip.w * 0.5 + 0.5;
+
+	// Leave lit if outside light's view
+	if (proj.z > 1.0)
+		return 1.0;
+
+	// Larger bias where sunlight grazes the surface
+	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
+	float slope = sqrt(1.0 - cosTheta * cosTheta) / cosTheta;
+	float bias = SHADOW_BIAS * clamp(slope, 1.0, MAX_BIAS_SCALE);
+
+	float existingDepth = texture(shadowMap, proj.xy).r;
+	return (proj.z - bias > existingDepth) ? 0.0 : 1.0;
+}
 
 void main()
 {
@@ -47,7 +71,8 @@ void main()
 	// Lighting
 	vec3 l = normalize(sunDirection);
 	float cosineRule = max(dot(n,l), 0.0);
-	vec3 v = color * (ambient + cosineRule * sunIntensity / PI);
+	float shadow = shadowAmount(worldPosition, normalize(worldNormal));
+	vec3 v = color * (ambient + shadow * cosineRule * sunIntensity / PI);
 
 	// Tone mapping
 	vec3 c = v / (1.0 + v);

@@ -134,6 +134,12 @@ void Boulders::initialize(const GLuint snowTexture) {
 	textureSamplerID = glGetUniformLocation(programID, "textureSampler");
 	normalSamplerID = glGetUniformLocation(programID, "normalMap");
 	snowSamplerID = glGetUniformLocation(programID, "snowTexture");
+	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
+	shadowMapID = glGetUniformLocation(programID, "shadowMap");
+
+	depthProgramID = LoadShadersFromFile("../project/shader/depth.vert", "../project/shader/depth.frag");
+	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
+	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
 }
 
 // Place groups of boulders in a chunk
@@ -203,7 +209,26 @@ void Boulders::update(const glm::vec3 &cameraPosition) {
 	}
 }
 
-void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const {
+void Boulders::renderDepth(const glm::mat4 &lightMatrix) const {
+	glUseProgram(depthProgramID);
+
+	for (int i = 0; i < BOULDER_MODELS; ++i) {
+		glBindVertexArray(models[i].vertexArrayID);
+		for (const auto &chunk : chunks) {
+			for (const Boulder &boulder : chunk.second) {
+				if (boulder.model != i)
+					continue;
+
+				glm::mat4 mvp = lightMatrix * boulder.modelMatrix;
+				glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
+				glDrawElements(GL_TRIANGLES, models[i].indexCount, models[i].indexType, (void*)0);
+			}
+		}
+	}
+	glBindVertexArray(0);
+}
+
+void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap) const {
 	glUseProgram(programID);
 
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
@@ -214,6 +239,11 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirecti
 	glActiveTexture(GL_TEXTURE2);
 	glBindTexture(GL_TEXTURE_2D, snowTextureID);
 	glUniform1i(snowSamplerID, 2);
+
+	glUniformMatrix4fv(lightMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, shadowMap);
+	glUniform1i(shadowMapID, 3);
 
 	for (int i = 0; i < BOULDER_MODELS; ++i) {
 		glActiveTexture(GL_TEXTURE0);
@@ -241,4 +271,5 @@ void Boulders::cleanup() const {
 	for (const BoulderModel &model : models)
 		model.cleanup();
 	glDeleteProgram(programID);
+	glDeleteProgram(depthProgramID);
 }
