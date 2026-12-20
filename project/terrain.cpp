@@ -90,7 +90,7 @@ void TerrainChunk::cleanup() const {
 	glDeleteVertexArrays(1, &vertexArrayID);
 }
 
-void Terrain::initialize(const GLuint rockTexture, const GLuint snowTexture, const GLuint snowFloorTexture) {
+void Terrain::initialize(const GLuint textures[7]) {
 	// Two triangles per cell, shared by all chunks
 	std::vector<GLuint> indices;
 	constexpr int row = CHUNK_CELLS + 1;
@@ -116,13 +116,16 @@ void Terrain::initialize(const GLuint rockTexture, const GLuint snowTexture, con
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
-	rockSamplerID = glGetUniformLocation(programID, "rockTexture");
-	snowSamplerID = glGetUniformLocation(programID, "snowTexture");
-	snowFloorSamplerID = glGetUniformLocation(programID, "snowFloorTexture");
 
-	rockTextureID = rockTexture;
-	snowTextureID = snowTexture;
-	snowFloorTextureID = snowFloorTexture;
+	const char *samplerNames[7] = {
+		"rockTexture", "snowTexture", "snowFloorTexture",
+		"rockNormalMap", "snowNormalMap", "snowFloorNormalMap",
+		"rockHeightMap"
+	};
+	for (int i = 0; i < 7; ++i) {
+		samplerIDs[i] = glGetUniformLocation(programID, samplerNames[i]);
+		textureIDs[i] = textures[i];
+	}
 }
 
 // Create chunks near the camera and delete far ones
@@ -169,17 +172,11 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirectio
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
 
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, rockTextureID);
-	glUniform1i(rockSamplerID, 0);
-
-	glActiveTexture(GL_TEXTURE1);
-	glBindTexture(GL_TEXTURE_2D, snowTextureID);
-	glUniform1i(snowSamplerID, 1);
-
-	glActiveTexture(GL_TEXTURE2);
-	glBindTexture(GL_TEXTURE_2D, snowFloorTextureID);
-	glUniform1i(snowFloorSamplerID, 2);
+	for (int i = 0; i < 7; ++i) {
+		glActiveTexture(GL_TEXTURE0 + i);
+		glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
+		glUniform1i(samplerIDs[i], i);
+	}
 
 	for (const auto &chunk : chunks) {
 		glBindVertexArray(chunk.second.vertexArrayID);

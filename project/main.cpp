@@ -48,9 +48,17 @@ static float cameraSpeed = 20.0f;
 static float mouseSensitivity = 0.002f;
 static double lastMouseX, lastMouseY;
 
-static GLuint LoadTextureTileBox(const char *texture_file_path) {
+// Use GL_SRGB for colour images and GL_RGB for normal maps
+static GLuint LoadTextureTileBox(const char *texture_file_path, const GLint format, const bool flipGreen = false) {
 	int w, h, channels;
 	uint8_t* img = stbi_load(texture_file_path, &w, &h, &channels, 3);
+
+	// Convert DirectX normal map to OpenGL
+	if (img && flipGreen) {
+		for (int i = 0; i < w * h; ++i)
+			img[i * 3 + 1] = 255 - img[i * 3 + 1];
+	}
+
 	GLuint texture;
 	glGenTextures(1, &texture);
 	glBindTexture(GL_TEXTURE_2D, texture);
@@ -62,7 +70,7 @@ static GLuint LoadTextureTileBox(const char *texture_file_path) {
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	if (img) {
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, img);
+		glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, img);
 		glGenerateMipmap(GL_TEXTURE_2D);
 	} else {
 		std::cout << "Failed to load texture " << texture_file_path << std::endl;
@@ -128,10 +136,16 @@ int main() {
 
 	// Terrain
 	Terrain terrain{};
-	GLuint rockTexture = LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png");
-	GLuint snowTexture = LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg");
-	GLuint snowFloorTexture = LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_diff_2k.jpg");
-	terrain.initialize(rockTexture, snowTexture, snowFloorTexture);
+	GLuint terrainTextures[7] = {
+		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB),
+		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB),
+		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_diff_2k.jpg", GL_SRGB),
+		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Normal.png", GL_RGB, true),
+		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_nor_gl_2k.jpg", GL_RGB),
+		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB),
+		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RGB),
+	};
+	terrain.initialize(terrainTextures);
 	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
 
 	// Camera setup
@@ -194,9 +208,7 @@ int main() {
 	// Clean up
 	sky.cleanup();
 	terrain.cleanup();
-	glDeleteTextures(1, &rockTexture);
-	glDeleteTextures(1, &snowTexture);
-	glDeleteTextures(1, &snowFloorTexture);
+	glDeleteTextures(7, terrainTextures);
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
