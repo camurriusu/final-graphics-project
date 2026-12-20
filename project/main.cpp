@@ -8,6 +8,7 @@
 #include "skybox.h"
 #include "terrain.h"
 #include "ice.h"
+#include "boulder.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
@@ -164,6 +165,10 @@ int main() {
 	};
 	ice.initialize(iceTextures);
 
+	// Boulders
+	Boulders boulders{};
+	boulders.initialize(terrainTextures[2]);
+
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 
@@ -194,6 +199,8 @@ int main() {
 
 		terrain.update(eye_center);
 		terrain.render(vp, sunDirection, sunIntensity);
+		boulders.update(eye_center);
+		boulders.render(vp, sunDirection, sunIntensity);
 		ice.render(vp, eye_center, sunDirection, sunIntensity);
 
 		// FPS tracking
@@ -226,6 +233,7 @@ int main() {
 	sky.cleanup();
 	terrain.cleanup();
 	ice.cleanup();
+	boulders.cleanup();
 	glDeleteTextures(11, terrainTextures);
 	glDeleteTextures(4, iceTextures);
 

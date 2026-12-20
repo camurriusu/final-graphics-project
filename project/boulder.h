@@ -1,0 +1,56 @@
+#ifndef BOULDER_H
+#define BOULDER_H
+
+#include <glad/gl.h>
+#include <glm/glm.hpp>
+
+#include <map>
+#include <utility>
+#include <vector>
+
+constexpr int BOULDER_MODELS = 5;
+
+struct BoulderModel {
+	GLuint vertexArrayID;
+	std::map<int, GLuint> bufferIDs;
+	GLuint textureID;
+	GLuint normalMapID;
+
+	GLsizei indexCount;
+	GLenum indexType;
+
+	// Longest side, used for scaling
+	float length;
+
+	void initialize(const char *filename);
+	void cleanup() const;
+};
+
+struct Boulder {
+	int model;
+	glm::mat4 modelMatrix;
+};
+
+struct Boulders {
+	BoulderModel models[BOULDER_MODELS];
+
+	// Boulders in each chunk near camera
+	std::map<std::pair<int, int>, std::vector<Boulder>> chunks;
+
+	GLuint mvpMatrixID;
+	GLuint modelMatrixID;
+	GLuint sunDirectionID;
+	GLuint sunIntensityID;
+	GLuint textureSamplerID;
+	GLuint normalSamplerID;
+	GLuint snowSamplerID;
+	GLuint snowTextureID;
+	GLuint programID;
+
+	void initialize(GLuint snowTexture);
+	void update(const glm::vec3 &cameraPosition);
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity) const;
+	void cleanup() const;
+};
+
+#endif //BOULDER_H
