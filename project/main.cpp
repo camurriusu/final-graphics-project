@@ -7,6 +7,7 @@
 #include <render/shader.h>
 #include "skybox.h"
 #include "terrain.h"
+#include "ice.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
@@ -150,6 +151,15 @@ int main() {
 	terrain.initialize(terrainTextures);
 	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
 
+	// Ice
+	Ice ice{};
+	GLuint iceTextures[3] = {
+		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_color_2k.jpg", GL_SRGB),
+		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_normal_opengl_2k.png", GL_RGB),
+		sky.textureID,
+	};
+	ice.initialize(iceTextures);
+
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
 
@@ -180,6 +190,7 @@ int main() {
 
 		terrain.update(eye_center);
 		terrain.render(vp, sunDirection, sunIntensity);
+		ice.render(vp, eye_center, sunDirection, sunIntensity);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
@@ -210,7 +221,9 @@ int main() {
 	// Clean up
 	sky.cleanup();
 	terrain.cleanup();
+	ice.cleanup();
 	glDeleteTextures(9, terrainTextures);
+	glDeleteTextures(2, iceTextures);
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();

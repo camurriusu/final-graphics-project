@@ -8,11 +8,6 @@
 #include <iostream>
 #include <vector>
 
-// Chunk settings
-static constexpr int CHUNK_CELLS = 50;
-static constexpr float CELL_SIZE = 2.0f;
-static constexpr float CHUNK_SIZE = CHUNK_CELLS * CELL_SIZE;
-static constexpr int VIEW_CHUNKS = 7;
 static constexpr int CHUNKS_PER_FRAME = 2;
 
 // Hill settings

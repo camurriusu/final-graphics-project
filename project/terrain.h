@@ -7,6 +7,12 @@
 #include <map>
 #include <utility>
 
+// Chunk settings
+constexpr int CHUNK_CELLS = 50;
+constexpr float CELL_SIZE = 2.0f;
+constexpr float CHUNK_SIZE = CHUNK_CELLS * CELL_SIZE;
+constexpr int VIEW_CHUNKS = 7;
+
 float terrainHeight(float x, float z);
 
 struct TerrainChunk {
