@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/constants.hpp>
 
 #include <render/shader.h>
 #include "skybox.h"
@@ -24,14 +25,23 @@ static int windowedX, windowedY, windowedWidth, windowedHeight;
 static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode);
 static void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 static void toggleFullscreen();
+static void cursor_callback(GLFWwindow *window, double xpos, double ypos);
+static void updateCamera(float deltaTime);
 
 // OpenGL camera view parameters
 static glm::vec3 eye_center(0.0f, 5.0f, 20.0f);
-static glm::vec3 lookat(0.0f, 0.0f, 0.0f);
+static glm::vec3 lookat;
 static glm::vec3 up(0.0f, 1.0f, 0.0f);
 static float FoV = 45.0f;
 static float zNear = 0.5f;
 static float zFar = 1000.0f;
+
+// View control
+static float viewAzimuth = glm::radians(-90.0f);
+static float viewPolar = glm::radians(90.0f);
+static float cameraSpeed = 20.0f;
+static float mouseSensitivity = 0.002f;
+static double lastMouseX, lastMouseY;
 
 int main() {
 	// Initialise GLFW
@@ -59,6 +69,11 @@ int main() {
 	glfwSetKeyCallback(window, key_callback);
 	glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
 
+	// Hide and lock mouse
+	glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+	glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
+	glfwSetCursorPosCallback(window, cursor_callback);
+
 	// Load OpenGL functions, gladLoadGL returns the loaded version, 0 on error.
 	int version = gladLoadGL(glfwGetProcAddress);
 	if (version == 0) {
@@ -66,9 +81,8 @@ int main() {
 		return -1;
 	}
 
-	// Start in fullscreen
+	// Get window size in pixels
 	glfwGetFramebufferSize(window, &windowWidth, &windowHeight);
-	toggleFullscreen();
 
 	// Background
 	glClearColor(0.5f, 0.7f, 0.9f, 0.0f);
@@ -95,6 +109,8 @@ int main() {
 		double currentTime = glfwGetTime();
 		float deltaTime = float(currentTime - lastTime);
 		lastTime = currentTime;
+
+		updateCamera(deltaTime);
 
 		// Rendering
 		projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
@@ -161,6 +177,42 @@ static void toggleFullscreen() {
 		glfwSetWindowMonitor(window, NULL, windowedX, windowedY, windowedWidth, windowedHeight, 0);
 	}
 	fullscreen = !fullscreen;
+}
+
+// Look around with mouse
+static void cursor_callback(GLFWwindow *window, double xpos, double ypos) {
+	float dx = float(xpos - lastMouseX);
+	float dy = float(ypos - lastMouseY);
+	lastMouseX = xpos;
+	lastMouseY = ypos;
+
+	viewAzimuth += dx * mouseSensitivity;
+	viewPolar += dy * mouseSensitivity;
+
+	// Stop camera from flipping over
+	viewPolar = glm::clamp(viewPolar, 0.05f, glm::pi<float>() - 0.05f);
+}
+
+// Move camera with keyboard
+static void updateCamera(float deltaTime) {
+	glm::vec3 forward(cos(viewAzimuth), 0.0f, sin(viewAzimuth));
+	glm::vec3 right = glm::cross(forward, up);
+	glm::vec3 direction(0.0f);
+
+	if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) direction += forward;
+	if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) direction -= forward;
+	if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) direction += right;
+	if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) direction -= right;
+	if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) direction += up;
+	if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) direction -= up;
+
+	// Keep same speed diagonally
+	if (glm::length(direction) > 0.0f)
+		eye_center += glm::normalize(direction) * cameraSpeed * deltaTime;
+
+	lookat.x = eye_center.x + sin(viewPolar) * cos(viewAzimuth);
+	lookat.y = eye_center.y + cos(viewPolar);
+	lookat.z = eye_center.z + sin(viewPolar) * sin(viewAzimuth);
 }
 
 // Handle key presses
