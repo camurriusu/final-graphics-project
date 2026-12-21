@@ -69,9 +69,9 @@ void main() {
 
 		// Hidden if the surface there is in front of the point
 		if (surface < -point.z - bias) {
-			// Count less if it is far in front, since it is another object
+			// Count less the further in front it is, so hovering objects don't darken the ground too much
 			float gap = -position.z - surface;
-			occlusion += clamp(2.0 - gap / RADIUS, 0.0, 1.0);
+			occlusion += clamp(1.0 - gap / RADIUS, 0.0, 1.0);
 		}
 	}
 
