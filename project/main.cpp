@@ -10,6 +10,7 @@
 #include "ice.h"
 #include "boulder.h"
 #include "bloom.h"
+#include "ssao.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
@@ -57,6 +58,7 @@ static GLuint depthTextures[SHADOW_CASCADES];
 
 // Bloom, also holds the HDR scene
 static Bloom bloom;
+static Ssao ssao;
 
 static glm::vec3 sunIntensity(5.0f, 4.8f, 4.5f);
 
@@ -148,6 +150,7 @@ int main() {
 
 	// Bloom textures, also used to draw the scene in HDR
 	bloom.initialize(windowWidth, windowHeight);
+	ssao.initialize(windowWidth, windowHeight);
 
 	// Create depth texture and FBO for each shadow map
 	glGenTextures(SHADOW_CASCADES, depthTextures);
@@ -267,8 +270,11 @@ int main() {
 		boulders.render(vp, sunDirection, sunIntensity, lightVPs, depthTextures, eye_center);
 		ice.render(vp, eye_center, sunDirection, sunIntensity, lightVPs, depthTextures, terrain);
 
-		// Pass 3: bloom, tone mapping and gamma onto the screen
-		bloom.render();
+		// Pass 3: ambient occlusion from the scene's depth
+		ssao.render(bloom.sceneDepthTexture, projectionMatrix);
+
+		// Pass 4: bloom, SSAO, tone mapping and gamma onto the screen
+		bloom.render(ssao.textures[1]);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
@@ -306,6 +312,7 @@ int main() {
 	glDeleteFramebuffers(SHADOW_CASCADES, depthFBOs);
 	glDeleteTextures(SHADOW_CASCADES, depthTextures);
 	bloom.cleanup();
+	ssao.cleanup();
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
@@ -323,6 +330,7 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 	windowHeight = height;
 	glViewport(0, 0, width, height);
 	bloom.resize(width, height);
+	ssao.resize(width, height);
 }
 
 // Switch between fullscreen and windowed

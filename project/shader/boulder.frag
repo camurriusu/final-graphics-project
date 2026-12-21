@@ -30,6 +30,10 @@ const float SNOW_BRIGHTNESS = 2.2;
 const float SNOW_TILE_SIZE = 8.0;
 
 const float FOG_COLOR_HEIGHT = 0.1;
+// Far shadow map has bigger pixels, so it needs a bigger bias
+const float NEAR_SHADOW_BIAS = 1e-4;
+const float FAR_SHADOW_BIAS = 4e-4;
+const float MAX_BIAS_SCALE = 20.0;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 
 // Find sky colour in a direction, using same layout as skybox
@@ -80,7 +84,7 @@ vec3 applyFog(vec3 v, vec3 position) {
 }
 
 // Lab shadow test on one map, inside says whether the map covers the point
-float shadowTest(sampler2D shadowMap, mat4 lightSpaceMatrix, vec3 position, out bool inside) {
+float shadowTest(sampler2D shadowMap, mat4 lightSpaceMatrix, float bias, vec3 position, out bool inside) {
 	vec4 lightClip = lightSpaceMatrix * vec4(position, 1.0);
 	vec3 ndc = lightClip.xyz / lightClip.w;
 	vec3 proj = ndc * 0.5 + 0.5;
@@ -91,18 +95,22 @@ float shadowTest(sampler2D shadowMap, mat4 lightSpaceMatrix, vec3 position, out 
 	inside = lightClip.w > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && depth <= 1.0;
 	if (inside) {
 		float existingDepth = texture(shadowMap, uv).r;
-		shadow = (depth >= existingDepth + 1e-3) ? 0.0 : 1.0;
+		shadow = (depth >= existingDepth + bias) ? 0.0 : 1.0;
 	}
 	return shadow;
 }
 
 // Detailed map where it covers the point, otherwise the coarse one
-float shadowAmount(vec3 position) {
+float shadowAmount(vec3 position, vec3 normal) {
+	// Bias grows where sunlight grazes the surface, by the tangent of the angle
+	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
+	float slope = clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
+
 	bool inside;
-	float shadow = shadowTest(shadowMaps[0], lightSpaceMatrices[0], position, inside);
+	float shadow = shadowTest(shadowMaps[0], lightSpaceMatrices[0], NEAR_SHADOW_BIAS * slope, position, inside);
 	if (inside)
 		return shadow;
-	return shadowTest(shadowMaps[1], lightSpaceMatrices[1], position, inside);
+	return shadowTest(shadowMaps[1], lightSpaceMatrices[1], FAR_SHADOW_BIAS * slope, position, inside);
 }
 
 void main()
@@ -132,7 +140,7 @@ void main()
 	// Lighting
 	vec3 l = normalize(sunDirection);
 	float cosineRule = max(dot(n,l), 0.0);
-	float shadow = shadowAmount(worldPosition);
+	float shadow = shadowAmount(worldPosition, normalize(worldNormal));
 	vec3 v = color * (ambient + shadow * cosineRule * sunIntensity / PI);
 
 	v = applyFog(v, worldPosition);

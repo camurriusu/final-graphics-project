@@ -39,7 +39,7 @@ void Bloom::initialize(const int screenWidth, const int screenHeight) {
 	glGenFramebuffers(1, &sceneFBO);
 	glGenFramebuffers(2, blurFBOs);
 	sceneTexture = 0;
-	sceneDepthBuffer = 0;
+	sceneDepthTexture = 0;
 	blurTextures[0] = blurTextures[1] = 0;
 	resize(screenWidth, screenHeight);
 }
@@ -49,18 +49,24 @@ void Bloom::resize(const int screenWidth, const int screenHeight) {
 	width = screenWidth;
 	height = screenHeight;
 	glDeleteTextures(1, &sceneTexture);
-	glDeleteRenderbuffers(1, &sceneDepthBuffer);
+	glDeleteTextures(1, &sceneDepthTexture);
 	glDeleteTextures(2, blurTextures);
 
 	// Scene colour and depth
 	sceneTexture = CreateColorTexture(width, height);
-	glGenRenderbuffers(1, &sceneDepthBuffer);
-	glBindRenderbuffer(GL_RENDERBUFFER, sceneDepthBuffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+
+	// Depth as a texture, so SSAO can read it
+	glGenTextures(1, &sceneDepthTexture);
+	glBindTexture(GL_TEXTURE_2D, sceneDepthTexture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, sceneFBO);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTexture, 0);
-	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, sceneDepthBuffer);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepthTexture, 0);
 
 	// Half size is enough for a blur
 	for (int i = 0; i < 2; ++i) {
@@ -78,8 +84,8 @@ void Bloom::beginScene() const {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-// Find bright parts, blur them, and add them to the scene on screen
-void Bloom::render() const {
+// Find bright parts, blur them, and add them to the scene on screen, darkened by SSAO
+void Bloom::render(const GLuint ssaoTexture) const {
 	glDisable(GL_DEPTH_TEST);
 	glBindVertexArray(vertexArrayID);
 	glActiveTexture(GL_TEXTURE0);
@@ -113,9 +119,12 @@ void Bloom::render() const {
 	glUniform1f(strengthID, BLOOM_STRENGTH);
 	glUniform1i(glGetUniformLocation(finalProgramID, "sceneTexture"), 0);
 	glUniform1i(glGetUniformLocation(finalProgramID, "bloomTexture"), 1);
+	glUniform1i(glGetUniformLocation(finalProgramID, "ssaoTexture"), 2);
 	glBindTexture(GL_TEXTURE_2D, sceneTexture);
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, blurTextures[0]);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, ssaoTexture);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
 	glActiveTexture(GL_TEXTURE0);
@@ -126,7 +135,7 @@ void Bloom::render() const {
 void Bloom::cleanup() const {
 	glDeleteFramebuffers(1, &sceneFBO);
 	glDeleteTextures(1, &sceneTexture);
-	glDeleteRenderbuffers(1, &sceneDepthBuffer);
+	glDeleteTextures(1, &sceneDepthTexture);
 	glDeleteFramebuffers(2, blurFBOs);
 	glDeleteTextures(2, blurTextures);
 	glDeleteVertexArrays(1, &vertexArrayID);
