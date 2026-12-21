@@ -10,9 +10,9 @@ uniform mat4 MVP;
 uniform vec3 modelOffset;
 
 void main() {
-    // World-space geometry
-    worldPosition = vertexPosition + modelOffset;
+	// World-space geometry
+	worldPosition = vertexPosition + modelOffset;
 
-    // Transform vertex
-    gl_Position = MVP * vec4(worldPosition, 1);
+	// Transform vertex
+	gl_Position = MVP * vec4(worldPosition, 1);
 }

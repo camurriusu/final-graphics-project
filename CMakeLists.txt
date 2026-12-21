@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
+
+# Optimise by default, must be before project()
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type")
+endif()
+
 project(final_project)
 
 find_package(OpenGL REQUIRED)
@@ -25,9 +31,11 @@ add_executable(final_project
 	project/terrain.cpp
 	project/ice.cpp
 	project/boulder.cpp
+	project/postprocess.cpp
 	project/bloom.cpp
 	project/ssao.cpp
 	project/render/shader.cpp
+	project/render/texture.cpp
 )
 target_link_libraries(final_project
 	${OPENGL_LIBRARY}

@@ -4,24 +4,20 @@
 #include <glad/gl.h>
 #include <glm/glm.hpp>
 
+// Darkens where surfaces meet, using only the scene's depth
 struct Ssao {
-	// Occlusion, then blurred, at half size
-	GLuint FBOs[2];
-	GLuint textures[2];
+	GLuint FBO;
+	GLuint texture;
+	GLuint blurredFBO;
+	GLuint blurredTexture;
 
-	int width;
-	int height;
-
-	GLuint vertexArrayID;
-
-	GLuint ssaoProgramID;
-	GLuint blurProgramID;
+	GLuint programID;
 	GLuint projectionID;
-	GLuint inverseProjectionID;
-	GLuint blurInverseProjectionID;
+	GLuint blurProgramID;
+	GLuint blurProjectionID;
 
-	void initialize(int screenWidth, int screenHeight);
-	void resize(int screenWidth, int screenHeight);
+	void initialize();
+	void resize(int width, int height);
 	void render(GLuint depthTexture, const glm::mat4 &projectionMatrix) const;
 	void cleanup() const;
 };

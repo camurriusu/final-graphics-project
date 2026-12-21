@@ -3,33 +3,19 @@
 
 #include <glad/gl.h>
 
-GLuint CreateColorTexture(int w, int h);
-
+// Glow around bright parts of the scene
 struct Bloom {
-	// Scene drawn here first, in HDR
-	GLuint sceneFBO;
-	GLuint sceneTexture;
-	GLuint sceneDepthTexture;
-
-	// Bright parts, blurred back and forth between two textures at half size
-	GLuint blurFBOs[2];
-	GLuint blurTextures[2];
-
-	int width;
-	int height;
-
-	// Full-screen triangle needs a vertex array, even with no buffers
-	GLuint vertexArrayID;
+	// Blurred back and forth between two textures, result in the first
+	GLuint FBOs[2];
+	GLuint textures[2];
 
 	GLuint brightProgramID;
 	GLuint blurProgramID;
-	GLuint finalProgramID;
 	GLuint directionID;
 
-	void initialize(int screenWidth, int screenHeight);
-	void resize(int screenWidth, int screenHeight);
-	void beginScene() const;
-	void render(GLuint ssaoTexture) const;
+	void initialize();
+	void resize(int width, int height);
+	void render(GLuint sceneTexture) const;
 	void cleanup() const;
 };
 

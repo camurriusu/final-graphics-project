@@ -30,13 +30,14 @@ struct BoulderModel {
 
 struct Boulder {
 	int model;
+	float length;
 	glm::mat4 modelMatrix;
 };
 
 struct Boulders {
 	BoulderModel models[BOULDER_MODELS];
 
-	// Boulders in each chunk near camera
+	// Boulders in each terrain chunk near camera
 	std::map<std::pair<int, int>, std::vector<Boulder>> chunks;
 
 	GLuint mvpMatrixID;

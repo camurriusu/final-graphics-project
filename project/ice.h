@@ -7,7 +7,6 @@
 #include "lighting.h"
 #include "terrain.h"
 
-constexpr float ICE_HEIGHT = 10.0f;
 constexpr int ICE_TEXTURES = 4;
 
 struct Ice {
@@ -22,7 +21,7 @@ struct Ice {
 	GLuint modelOffsetID;
 	GLuint programID;
 
-	void initialize(const GLuint textures[ICE_TEXTURES]);
+	void initialize();
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const;
 	void cleanup() const;
 };

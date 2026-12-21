@@ -10,8 +10,7 @@ uniform sampler2D ssaoTexture;
 
 const float BLOOM_STRENGTH = 1.6;
 
-void main()
-{
+void main() {
 	// Scene darkened where surfaces meet, plus glow
 	vec3 v = texture(sceneTexture, uv).rgb * texture(ssaoTexture, uv).r + texture(bloomTexture, uv).rgb * BLOOM_STRENGTH;
 

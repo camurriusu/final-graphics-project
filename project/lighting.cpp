@@ -8,6 +8,9 @@
 static constexpr int SHADOW_MAP_SIZES[SHADOW_CASCADES] = {4096, 8192};
 static constexpr float SHADOW_HALF_SIZES[SHADOW_CASCADES] = {150.0f, FOG_END};
 
+// Far map is only redrawn after moving this far, since nothing in it is animated
+static constexpr float SHADOW_REDRAW_DISTANCES[SHADOW_CASCADES] = {0.0f, 20.0f};
+
 // Same depth range for all maps, so near map still sees hills far towards the sun
 static constexpr float HILL_HEIGHT_MARGIN = 200.0f;
 static constexpr float SHADOW_DEPTH = FOG_END + HILL_HEIGHT_MARGIN;
@@ -17,7 +20,7 @@ static constexpr int FIRST_TEXTURE_UNIT = 13;
 
 void Lighting::initialize(const GLuint skyTexture) {
 	// Sun direction taken from skybox
-	sunDirection = glm::vec3(0.16f, 0.47f, 0.87f);
+	sunDirection = glm::normalize(glm::vec3(0.16f, 0.47f, 0.87f));
 	sunIntensity = glm::vec3(5.0f, 4.8f, 4.5f);
 	skyTextureID = skyTexture;
 
@@ -25,6 +28,9 @@ void Lighting::initialize(const GLuint skyTexture) {
 	glGenTextures(SHADOW_CASCADES, depthTextures);
 	glGenFramebuffers(SHADOW_CASCADES, depthFBOs);
 	for (int i = 0; i < SHADOW_CASCADES; ++i) {
+		// Far away, so every map is drawn in the first frame
+		shadowCentres[i] = glm::vec3(1e9f);
+
 		glBindTexture(GL_TEXTURE_2D, depthTextures[i]);
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, SHADOW_MAP_SIZES[i], SHADOW_MAP_SIZES[i], 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -44,37 +50,33 @@ void Lighting::initialize(const GLuint skyTexture) {
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// Move shadow maps with the camera
-void Lighting::update(const glm::vec3 &cameraPosition) {
-	this->cameraPosition = cameraPosition;
+// Centre a shadow map on the camera, then draw depth into it. False if the last one can be kept
+bool Lighting::beginShadowMap(const int cascade) {
+	const glm::vec3 ground(cameraPosition.x, terrainHeight(cameraPosition.x, cameraPosition.z), cameraPosition.z);
+	if (glm::distance(ground, shadowCentres[cascade]) < SHADOW_REDRAW_DISTANCES[cascade])
+		return false;
+	shadowCentres[cascade] = ground;
 
 	// Fixed direction so the view never rotates
 	const glm::mat4 lightView = glm::lookAt(sunDirection, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-
-	// Centre shadows on ground below camera
-	const glm::vec3 ground(cameraPosition.x, terrainHeight(cameraPosition.x, cameraPosition.z), cameraPosition.z);
 	const glm::vec3 centre = glm::vec3(lightView * glm::vec4(ground, 1.0f));
 
-	for (int i = 0; i < SHADOW_CASCADES; ++i) {
-		// Snap to texels to stop flickering
-		const float halfSize = SHADOW_HALF_SIZES[i];
-		const float texel = 2.0f * halfSize / SHADOW_MAP_SIZES[i];
-		const float x = std::floor(centre.x / texel) * texel;
-		const float y = std::floor(centre.y / texel) * texel;
+	// Snap to texels to stop flickering
+	const float halfSize = SHADOW_HALF_SIZES[cascade];
+	const float texel = 2.0f * halfSize / SHADOW_MAP_SIZES[cascade];
+	const float x = std::floor(centre.x / texel) * texel;
+	const float y = std::floor(centre.y / texel) * texel;
 
-		const glm::mat4 lightProjection = glm::ortho(
-			x - halfSize, x + halfSize,
-			y - halfSize, y + halfSize,
-			-centre.z - SHADOW_DEPTH, -centre.z + SHADOW_DEPTH);
-		lightMatrices[i] = lightProjection * lightView;
-	}
-}
+	const glm::mat4 lightProjection = glm::ortho(
+		x - halfSize, x + halfSize,
+		y - halfSize, y + halfSize,
+		-centre.z - SHADOW_DEPTH, -centre.z + SHADOW_DEPTH);
+	lightMatrices[cascade] = lightProjection * lightView;
 
-// Draw depth into a shadow map after this
-void Lighting::beginShadowMap(const int cascade) const {
 	glBindFramebuffer(GL_FRAMEBUFFER, depthFBOs[cascade]);
 	glViewport(0, 0, SHADOW_MAP_SIZES[cascade], SHADOW_MAP_SIZES[cascade]);
 	glClear(GL_DEPTH_BUFFER_BIT);
+	return true;
 }
 
 // Set the uniforms of common.frag, program must be in use

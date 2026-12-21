@@ -15,26 +15,33 @@ constexpr float CELL_SIZE = 2.0f;
 constexpr float CHUNK_SIZE = CHUNK_CELLS * CELL_SIZE;
 
 // No fog until view distance, then fog fades in until fog end
-constexpr int VIEW_CHUNKS = 8;
-constexpr float VIEW_DISTANCE = VIEW_CHUNKS * CHUNK_SIZE;
+constexpr float VIEW_DISTANCE = 800.0f;
 constexpr float FOG_FADE = 200.0f;
 constexpr float FOG_END = VIEW_DISTANCE + FOG_FADE;
 
 // One more ring of chunks, fully in fog, so the terrain never visibly ends
 constexpr float LOAD_DISTANCE = FOG_END + CHUNK_SIZE;
 
+// Ground below this is under a frozen lake
+constexpr float ICE_HEIGHT = 10.0f;
+
 constexpr int TERRAIN_TEXTURES = 11;
+
+// Position in textureIDs, also used on boulders
+constexpr int SNOW_TEXTURE = 2;
 
 float terrainHeight(float x, float z);
 float chunkDistance(int chunkX, int chunkZ, const glm::vec3 &cameraPosition);
+bool isBoxVisible(const glm::mat4 &matrix, const glm::vec3 &lowest, const glm::vec3 &highest);
 
 struct TerrainChunk {
 	GLuint vertexArrayID;
 	GLuint vertexBufferID;
 	GLuint normalBufferID;
 
-	// Whether any ground is below the ice
-	bool hasIce;
+	// Opposite corners of the box around the chunk
+	glm::vec3 lowest;
+	glm::vec3 highest;
 
 	void initialize(int chunkX, int chunkZ, GLuint indexBufferID);
 	void cleanup() const;
@@ -55,8 +62,9 @@ struct Terrain {
 	GLuint depthProgramID;
 	GLuint depthMvpMatrixID;
 
-	void initialize(const GLuint textures[TERRAIN_TEXTURES]);
+	void initialize();
 	void update(const glm::vec3 &cameraPosition);
+	void drawChunks(const glm::mat4 &matrix) const;
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void cleanup();

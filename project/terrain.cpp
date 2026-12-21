@@ -1,21 +1,32 @@
 #include "terrain.h"
-#include "ice.h"
 #include <render/shader.h>
+#include <render/texture.h>
 
 #include <glm/gtc/noise.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <iostream>
 #include <vector>
-
-static constexpr int CHUNKS_PER_FRAME = 4;
 
 // Hill settings
 static constexpr int OCTAVES = 5;
 static constexpr float HILL_WIDTH = 300.0f;
 static constexpr float HILL_HEIGHT = 150.0f;
+
+static const TextureFile TEXTURE_FILES[TERRAIN_TEXTURES] = {
+	{"rockTexture", "../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB},
+	{"darkRockTexture", "../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB},
+	{"snowTexture", "../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB},
+	{"snowFloorTexture", "../project/textures/snow_floor_2k.gltf/textures/snow_floor_diff_2k.jpg", GL_SRGB},
+	{"gravelTexture", "../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_diff_2k.jpg", GL_SRGB},
+	{"rockNormalMap", "../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Normal.png", GL_RGB, true},
+	{"darkRockNormalMap", "../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_nor_gl_2k.jpg", GL_RGB},
+	{"snowNormalMap", "../project/textures/snow_02_2k.gltf/textures/snow_02_nor_gl_2k.jpg", GL_RGB},
+	{"snowFloorNormalMap", "../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB},
+	{"gravelNormalMap", "../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_nor_gl_2k.jpg", GL_RGB},
+	{"rockHeightMap", "../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RED},
+};
 
 float terrainHeight(float x, float z) {
 	// Layers of weaker and smaller noise
@@ -45,17 +56,19 @@ void TerrainChunk::initialize(const int chunkX, const int chunkZ, const GLuint i
 		}
 	}
 
-	hasIce = false;
+	// Starts with top and bottom swapped, then grows to fit the heights
+	lowest = glm::vec3(chunkX * CHUNK_SIZE, HILL_HEIGHT, chunkZ * CHUNK_SIZE);
+	highest = lowest + glm::vec3(CHUNK_SIZE, -HILL_HEIGHT, CHUNK_SIZE);
 	std::vector<glm::vec3> vertices;
 	std::vector<glm::vec3> normals;
 	for (int j = 1; j <= CHUNK_CELLS + 1; ++j) {
 		for (int i = 1; i <= CHUNK_CELLS + 1; ++i) {
-			float x = chunkX * CHUNK_SIZE + (i - 1) * CELL_SIZE;
-			float z = chunkZ * CHUNK_SIZE + (j - 1) * CELL_SIZE;
+			const float x = chunkX * CHUNK_SIZE + (i - 1) * CELL_SIZE;
+			const float z = chunkZ * CHUNK_SIZE + (j - 1) * CELL_SIZE;
 			const float height = heights[j * side + i];
 			vertices.push_back(glm::vec3(x, height, z));
-			if (height < ICE_HEIGHT)
-				hasIce = true;
+			lowest.y = std::min(lowest.y, height);
+			highest.y = std::max(highest.y, height);
 
 			// Normal from slope between neighbours
 			const float left = heights[j * side + i - 1];
@@ -91,7 +104,7 @@ void TerrainChunk::cleanup() const {
 	glDeleteVertexArrays(1, &vertexArrayID);
 }
 
-void Terrain::initialize(const GLuint textures[TERRAIN_TEXTURES]) {
+void Terrain::initialize() {
 	// Two triangles per cell, same for all chunks
 	std::vector<GLuint> indices;
 	const int row = CHUNK_CELLS + 1;
@@ -106,7 +119,7 @@ void Terrain::initialize(const GLuint textures[TERRAIN_TEXTURES]) {
 	}
 	indexCount = (GLsizei)indices.size();
 
-	glBindVertexArray(0);
+	// Filled as an array buffer, since an element buffer needs a vertex array
 	glGenBuffers(1, &indexBufferID);
 	glBindBuffer(GL_ARRAY_BUFFER, indexBufferID);
 	glBufferData(GL_ARRAY_BUFFER, indices.size() * sizeof(GLuint), indices.data(), GL_STATIC_DRAW);
@@ -122,15 +135,7 @@ void Terrain::initialize(const GLuint textures[TERRAIN_TEXTURES]) {
 	// These never change, so set them once
 	glUseProgram(programID);
 	glUniform1f(glGetUniformLocation(programID, "iceHeight"), ICE_HEIGHT);
-	const char *samplerNames[TERRAIN_TEXTURES] = {
-		"rockTexture", "darkRockTexture", "snowTexture", "snowFloorTexture", "gravelTexture",
-		"rockNormalMap", "darkRockNormalMap", "snowNormalMap", "snowFloorNormalMap", "gravelNormalMap",
-		"rockHeightMap"
-	};
-	for (int i = 0; i < TERRAIN_TEXTURES; ++i) {
-		glUniform1i(glGetUniformLocation(programID, samplerNames[i]), i);
-		textureIDs[i] = textures[i];
-	}
+	LoadTextures(programID, TEXTURE_FILES, TERRAIN_TEXTURES, textureIDs);
 }
 
 // Distance from camera to closest point of a chunk
@@ -140,31 +145,36 @@ float chunkDistance(const int chunkX, const int chunkZ, const glm::vec3 &cameraP
 	return std::sqrt(dx * dx + dz * dz);
 }
 
+// Whether any of a box is inside the view of a camera or light matrix
+bool isBoxVisible(const glm::mat4 &matrix, const glm::vec3 &lowest, const glm::vec3 &highest) {
+	const glm::mat4 rows = glm::transpose(matrix);
+
+	// A point is inside when -w <= x <= w, same for y and z, which gives 6 planes
+	for (int i = 0; i < 6; ++i) {
+		const glm::vec4 plane = rows[3] + rows[i / 2] * (i % 2 == 0 ? 1.0f : -1.0f);
+
+		// If the corner furthest inside is still outside, all of the box is
+		const glm::vec3 corner(
+			plane.x > 0.0f ? highest.x : lowest.x,
+			plane.y > 0.0f ? highest.y : lowest.y,
+			plane.z > 0.0f ? highest.z : lowest.z);
+		if (glm::dot(plane, glm::vec4(corner, 1.0f)) < 0.0f)
+			return false;
+	}
+	return true;
+}
+
 // Create chunks within load distance in a circle and delete those outside it
 void Terrain::update(const glm::vec3 &cameraPosition) {
-	// Use CHUNK_SIZE since we key chunks using it
 	const int cameraX = static_cast<int>(std::floor(cameraPosition.x / CHUNK_SIZE));
 	const int cameraZ = static_cast<int>(std::floor(cameraPosition.z / CHUNK_SIZE));
-
-	// created tracks how many chunks we've created to avoid freezing
-	int created = 0;
 	const int rings = static_cast<int>(LOAD_DISTANCE / CHUNK_SIZE) + 1;
-	for (int ring = 0; ring <= rings; ++ring) {
-		for (int z = -ring; z <= ring; ++z) {
-			for (int x = -ring; x <= ring; ++x) {
-				// Skip inner rings
-				if (std::abs(x) != ring && std::abs(z) != ring)
-					continue;
 
-				std::pair key(cameraX + x, cameraZ + z);
-				if (created >= CHUNKS_PER_FRAME || chunks.count(key) > 0)
-					continue;
-				if (chunkDistance(key.first, key.second, cameraPosition) >= LOAD_DISTANCE)
-					continue;
-
-				chunks[key].initialize(key.first, key.second, indexBufferID);
-				created++;
-			}
+	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
+		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
+			const std::pair<int, int> key(x, z);
+			if (chunkDistance(x, z, cameraPosition) < LOAD_DISTANCE && chunks.count(key) == 0)
+				chunks[key].initialize(x, z, indexBufferID);
 		}
 	}
 
@@ -178,15 +188,22 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 	}
 }
 
-void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
-	glUseProgram(depthProgramID);
-	glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
-
+// Draw only chunks inside the view of the matrix
+void Terrain::drawChunks(const glm::mat4 &matrix) const {
 	for (const auto &chunk : chunks) {
+		if (!isBoxVisible(matrix, chunk.second.lowest, chunk.second.highest))
+			continue;
+
 		glBindVertexArray(chunk.second.vertexArrayID);
 		glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, (void*)0);
 	}
 	glBindVertexArray(0);
+}
+
+void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
+	glUseProgram(depthProgramID);
+	glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
+	drawChunks(lightMatrix);
 }
 
 void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
@@ -194,17 +211,9 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) co
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	lighting.setUniforms(programID);
+	BindTextures(textureIDs, TERRAIN_TEXTURES);
 
-	for (int i = 0; i < TERRAIN_TEXTURES; ++i) {
-		glActiveTexture(GL_TEXTURE0 + i);
-		glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
-	}
-
-	for (const auto &chunk : chunks) {
-		glBindVertexArray(chunk.second.vertexArrayID);
-		glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, (void*)0);
-	}
-	glBindVertexArray(0);
+	drawChunks(cameraMatrix);
 }
 
 void Terrain::cleanup() {
@@ -212,6 +221,7 @@ void Terrain::cleanup() {
 		chunk.second.cleanup();
 	chunks.clear();
 	glDeleteBuffers(1, &indexBufferID);
+	glDeleteTextures(TERRAIN_TEXTURES, textureIDs);
 	glDeleteProgram(programID);
 	glDeleteProgram(depthProgramID);
 }

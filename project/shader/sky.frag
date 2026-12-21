@@ -1,11 +1,9 @@
-// Add UV input to this fragment shader
 in vec2 uv;
 in vec3 direction;
 
 out vec3 finalColor;
 
-void main()
-{
+void main() {
 	// Texture lookup
 	vec3 color = toHDR(texture(skyTexture, uv).rgb);
 

@@ -9,11 +9,7 @@
 #include "terrain.h"
 #include "ice.h"
 #include "boulder.h"
-#include "bloom.h"
-#include "ssao.h"
-
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb/stb_image.h>
+#include "postprocess.h"
 
 #include <cmath>
 #include <iostream>
@@ -42,9 +38,8 @@ static float FoV = 45.0f;
 static float zNear = 0.5f;
 static float zFar = 2000.0f;
 
-// Bloom, also holds the HDR scene
-static Bloom bloom;
-static Ssao ssao;
+// Global so it can be resized with the window
+static PostProcess postProcess;
 
 // View control
 static float viewAzimuth = glm::radians(-90.0f);
@@ -55,38 +50,6 @@ static double lastMouseX, lastMouseY;
 
 // Ignore the jump when GLFW recentres the cursor after switching fullscreen
 static bool skipMouseJump = false;
-
-// Use GL_SRGB for colour images and GL_RGB for normal maps
-static GLuint LoadTextureTileBox(const char *texture_file_path, const GLint format, const bool flipGreen = false) {
-	int w, h, channels;
-	uint8_t* img = stbi_load(texture_file_path, &w, &h, &channels, 3);
-
-	// Convert DirectX normal map to OpenGL
-	if (img && flipGreen) {
-		for (int i = 0; i < w * h; ++i)
-			img[i * 3 + 1] = 255 - img[i * 3 + 1];
-	}
-
-	GLuint texture;
-	glGenTextures(1, &texture);
-	glBindTexture(GL_TEXTURE_2D, texture);
-
-	// Repeat wrapping
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-	if (img) {
-		glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, img);
-		glGenerateMipmap(GL_TEXTURE_2D);
-	} else {
-		std::cout << "Failed to load texture " << texture_file_path << std::endl;
-	}
-	stbi_image_free(img);
-
-	return texture;
-}
 
 int main() {
 	// Initialise GLFW
@@ -132,9 +95,8 @@ int main() {
 	// Get window size in pixels
 	glfwGetFramebufferSize(window, &windowWidth, &windowHeight);
 
-	// Bloom textures, also used to draw the scene in HDR
-	bloom.initialize(windowWidth, windowHeight);
-	ssao.initialize(windowWidth, windowHeight);
+	// HDR scene, SSAO and bloom
+	postProcess.initialize(windowWidth, windowHeight);
 
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_CULL_FACE);
@@ -149,35 +111,16 @@ int main() {
 
 	// Terrain
 	Terrain terrain{};
-	GLuint terrainTextures[TERRAIN_TEXTURES] = {
-		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB),
-		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB),
-		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB),
-		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_diff_2k.jpg", GL_SRGB),
-		LoadTextureTileBox("../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_diff_2k.jpg", GL_SRGB),
-		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Normal.png", GL_RGB, true),
-		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_nor_gl_2k.jpg", GL_RGB),
-		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_nor_gl_2k.jpg", GL_RGB),
-		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB),
-		LoadTextureTileBox("../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_nor_gl_2k.jpg", GL_RGB),
-		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RGB),
-	};
-	terrain.initialize(terrainTextures);
+	terrain.initialize();
 	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
 
 	// Ice
 	Ice ice{};
-	GLuint iceTextures[ICE_TEXTURES] = {
-		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_color_2k.jpg", GL_SRGB),
-		LoadTextureTileBox("../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_BaseColor.png", GL_SRGB),
-		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_normal_opengl_2k.png", GL_RGB),
-		LoadTextureTileBox("../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_Normal.png", GL_RGB, true),
-	};
-	ice.initialize(iceTextures);
+	ice.initialize();
 
 	// Boulders
 	Boulders boulders{};
-	boulders.initialize(terrainTextures[2]);
+	boulders.initialize(terrain.textureIDs[SNOW_TEXTURE]);
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -202,17 +145,18 @@ int main() {
 
 		terrain.update(eye_center);
 		boulders.update(eye_center);
+		lighting.cameraPosition = eye_center;
 
 		// Pass 1: depth from the sun
-		lighting.update(eye_center);
 		for (int i = 0; i < SHADOW_CASCADES; ++i) {
-			lighting.beginShadowMap(i);
+			if (!lighting.beginShadowMap(i))
+				continue;
 			terrain.renderDepth(lighting.lightMatrices[i]);
 			boulders.renderDepth(lighting.lightMatrices[i]);
 		}
 
 		// Pass 2: scene from the camera, into the HDR texture
-		bloom.beginScene();
+		postProcess.beginScene();
 
 		glm::mat4 skyVP = projectionMatrix * glm::mat4(glm::mat3(viewMatrix));
 		glDepthMask(GL_FALSE);
@@ -223,11 +167,8 @@ int main() {
 		boulders.render(vp, lighting);
 		ice.render(vp, lighting, terrain);
 
-		// Pass 3: ambient occlusion from the scene's depth
-		ssao.render(bloom.sceneDepthTexture, projectionMatrix);
-
-		// Pass 4: bloom, SSAO, tone mapping and gamma onto the screen
-		bloom.render(ssao.textures[1]);
+		// Pass 3: SSAO, bloom, tone mapping and gamma onto the screen
+		postProcess.render(projectionMatrix);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
@@ -261,10 +202,7 @@ int main() {
 	ice.cleanup();
 	boulders.cleanup();
 	lighting.cleanup();
-	glDeleteTextures(TERRAIN_TEXTURES, terrainTextures);
-	glDeleteTextures(ICE_TEXTURES, iceTextures);
-	bloom.cleanup();
-	ssao.cleanup();
+	postProcess.cleanup();
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
@@ -280,8 +218,7 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 	windowWidth = width;
 	windowHeight = height;
-	bloom.resize(width, height);
-	ssao.resize(width, height);
+	postProcess.resize(width, height);
 }
 
 // Switch between fullscreen and windowed

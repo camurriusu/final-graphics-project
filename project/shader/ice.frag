@@ -17,8 +17,7 @@ const float MIN_REFLECTION = 0.3;
 const float SHININESS = 1400.0;
 const float HIGHLIGHT_STRENGTH = 4.0;
 
-void main()
-{
+void main() {
 	// Mix two sizes of texture to hide repetition
 	vec2 uv = worldPosition.xz / TILE_SIZE;
 	vec3 color = mix(texture(iceTexture, uv).rgb, texture(iceTexture, uv * 0.23).rgb, 0.5) * ICE_BRIGHTNESS;
@@ -36,10 +35,8 @@ void main()
 	vec3 n = normalize(vec3(tilt.x, 1.0, -tilt.y));
 
 	// Lighting
-	vec3 l = normalize(sunDirection);
-	float cosineRule = max(dot(n,l), 0.0);
 	float shadow = shadowAmount(worldPosition, vec3(0.0, 1.0, 0.0));
-	vec3 v = color * (ambient + shadow * cosineRule * sunIntensity / PI);
+	vec3 v = diffuseLight(color, n, shadow);
 
 	// Reflect more sky at shallow angles
 	vec3 e = normalize(cameraPosition - worldPosition);
@@ -52,9 +49,9 @@ void main()
 	v = mix(v, skyColor(r), fresnel * smoothness);
 
 	// Sun highlight (Blinn-Phong)
-	vec3 h = normalize(l + e);
+	vec3 h = normalize(sunDirection + e);
 	v += shadow * sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS) * smoothness;
 
-	// HDR colour, tone mapped after bloom
+	// Tone mapped after bloom
 	finalColor = applyFog(v, worldPosition);
 }
