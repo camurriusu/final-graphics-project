@@ -18,6 +18,10 @@ uniform sampler2D skyTexture;
 uniform sampler2D shadowMap;
 uniform mat4 lightSpaceMatrix;
 
+// Fog
+uniform float fogDistance;
+uniform float fogFade;
+
 const float PI = 3.14159265359;
 const float TILE_SIZE = 24.0;
 const float ICE_BRIGHTNESS = 0.4;
@@ -28,8 +32,8 @@ const float FROST_BUMP_STRENGTH = 3.4;
 const float MIN_REFLECTION = 0.3;
 const float SHININESS = 1400.0;
 const float HIGHLIGHT_STRENGTH = 4.0;
-const float SHADOW_BIAS = 0.0005;
-const float MAX_BIAS_SCALE = 20.0;
+
+const float FOG_COLOR_HEIGHT = 0.1;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 
 // Random number from 0 to 1 for each tile
@@ -47,21 +51,19 @@ float noise(vec2 p) {
 }
 
 // Shadow mapping
-float shadowAmount(vec3 position, vec3 normal) {
+float shadowAmount(vec3 position) {
 	vec4 lightClip = lightSpaceMatrix * vec4(position, 1.0);
-	vec3 proj = lightClip.xyz / lightClip.w * 0.5 + 0.5;
-
-	// Leave lit if outside light's view
-	if (proj.z > 1.0)
-		return 1.0;
-
-	// Larger bias where sunlight grazes the surface
-	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
-	float slope = sqrt(1.0 - cosTheta * cosTheta) / cosTheta;
-	float bias = SHADOW_BIAS * clamp(slope, 1.0, MAX_BIAS_SCALE);
-
-	float existingDepth = texture(shadowMap, proj.xy).r;
-	return (proj.z - bias > existingDepth) ? 0.0 : 1.0;
+	vec3 ndc = lightClip.xyz / lightClip.w;
+	vec3 proj = ndc * 0.5 + 0.5;
+	vec2 uv = proj.xy;
+	float depth = proj.z;
+	float shadow = 1.0;
+	// Leave fragments lit if outside light's view
+	if (lightClip.w > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && depth <= 1.0) {
+		float existingDepth = texture(shadowMap, uv).r;
+		shadow = (depth >= existingDepth + 1e-3) ? 0.0 : 1.0;
+	}
+	return shadow;
 }
 
 // Find sky colour in a direction, using same layout as skybox
@@ -85,6 +87,33 @@ vec3 skyColor(vec3 d) {
 	return c / max(1.0 - c, 0.05);
 }
 
+// Fog colour from the sky just above the horizon in 4 directions: towards the sun, away, and both sides
+vec3 horizonFogColor(vec2 direction) {
+	vec2 sunSide = normalize(sunDirection.xz);
+	vec2 side = vec2(-sunSide.y, sunSide.x);
+	vec3 towards = skyColor(normalize(vec3(sunSide.x, FOG_COLOR_HEIGHT, sunSide.y)));
+	vec3 away = skyColor(normalize(vec3(-sunSide.x, FOG_COLOR_HEIGHT, -sunSide.y)));
+	vec3 left = skyColor(normalize(vec3(side.x, FOG_COLOR_HEIGHT, side.y)));
+	vec3 right = skyColor(normalize(vec3(-side.x, FOG_COLOR_HEIGHT, -side.y)));
+
+	// Squared cosines of the angles add up to 1, so the blend stays smooth
+	direction = normalize(direction);
+	float a = dot(direction, sunSide);
+	float b = dot(direction, side);
+	return towards * pow(max(a, 0.0), 2.0) + away * pow(max(-a, 0.0), 2.0)
+		+ left * pow(max(b, 0.0), 2.0) + right * pow(max(-b, 0.0), 2.0);
+}
+
+// Linear fog only beyond the view distance, on chunks about to be deleted, coloured from the sky in 4 directions
+vec3 applyFog(vec3 v, vec3 position) {
+	vec3 toPoint = position - cameraPosition;
+	float fogAmount = clamp((length(toPoint) - fogDistance) / fogFade, 0.0, 1.0);
+
+	vec3 fogColor = horizonFogColor(toPoint.xz);
+
+	return mix(v, fogColor, fogAmount);
+}
+
 void main()
 {
 	// Mix two sizes of texture to hide repetition
@@ -106,7 +135,7 @@ void main()
 	// Lighting
 	vec3 l = normalize(sunDirection);
 	float cosineRule = max(dot(n,l), 0.0);
-	float shadow = shadowAmount(worldPosition, vec3(0.0, 1.0, 0.0));
+	float shadow = shadowAmount(worldPosition);
 	vec3 v = color * (ambient + shadow * cosineRule * sunIntensity / PI);
 
 	// Reflect more sky at shallow angles
@@ -122,6 +151,8 @@ void main()
 	// Sun highlight (Blinn-Phong)
 	vec3 h = normalize(l + e);
 	v += shadow * sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS) * smoothness;
+
+	v = applyFog(v, worldPosition);
 
 	// Tone mapping
 	vec3 c = v / (1.0 + v);

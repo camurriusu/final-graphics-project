@@ -186,10 +186,11 @@ void Skybox::initialize() {
 	// Get a handle to texture sampler
 	// -------------------------------------
 	textureSamplerID = glGetUniformLocation(programID, "textureSampler");
+	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	// -------------------------------------
 }
 
-void Skybox::render(const glm::mat4 &cameraMatrix) const {
+void Skybox::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection) const {
 	glBindVertexArray(vertexArrayID);
 
 	glUseProgram(programID);
@@ -202,6 +203,7 @@ void Skybox::render(const glm::mat4 &cameraMatrix) const {
 
 	glm::mat4 mvp = cameraMatrix;
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
+	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 
 	// Enable UV buffer and texture sampler
 	// ------------------------------------------

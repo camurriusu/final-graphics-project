@@ -19,10 +19,11 @@ struct Skybox {
 	// Shader variable IDs
 	GLuint mvpMatrixID;
 	GLuint textureSamplerID;
+	GLuint sunDirectionID;
 	GLuint programID;
 
 	void initialize();
-	void render(const glm::mat4 &cameraMatrix) const;
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection) const;
 	void cleanup() const;
 };
 

@@ -19,8 +19,6 @@
 
 #define BUFFER_OFFSET(i) ((char *)NULL + (i))
 
-static constexpr int VIEW_BOULDER_CHUNKS = 4;
-
 // Placement settings
 static constexpr int MAX_GROUPS = 2;
 static constexpr int MAX_GROUP_SIZE = 3;
@@ -115,8 +113,9 @@ void BoulderModel::cleanup() const {
 	glDeleteTextures(1, &normalMapID);
 }
 
-void Boulders::initialize(const GLuint snowTexture) {
+void Boulders::initialize(const GLuint snowTexture, const GLuint skyTexture) {
 	snowTextureID = snowTexture;
+	skyTextureID = skyTexture;
 
 	models[0].initialize("../project/model/boulders/dec_boulder_01_2k/dec_boulder01_2k.gltf");
 	models[1].initialize("../project/model/boulders/dec_namaqualand_boulder_03_2k/dec_namaqualand_boulder_03_2k.gltf");
@@ -134,6 +133,10 @@ void Boulders::initialize(const GLuint snowTexture) {
 	textureSamplerID = glGetUniformLocation(programID, "textureSampler");
 	normalSamplerID = glGetUniformLocation(programID, "normalMap");
 	snowSamplerID = glGetUniformLocation(programID, "snowTexture");
+	skySamplerID = glGetUniformLocation(programID, "skyTexture");
+	cameraPositionID = glGetUniformLocation(programID, "cameraPosition");
+	fogDistanceID = glGetUniformLocation(programID, "fogDistance");
+	fogFadeID = glGetUniformLocation(programID, "fogFade");
 	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
 	shadowMapID = glGetUniformLocation(programID, "shadowMap");
 
@@ -186,23 +189,22 @@ static std::vector<Boulder> placeBoulders(const int chunkX, const int chunkZ, co
 	return boulders;
 }
 
-// Place boulders near camera and forget far ones
+// Place boulders up to where fog is full, in a circle, and forget those outside it
 void Boulders::update(const glm::vec3 &cameraPosition) {
 	const int cameraX = static_cast<int>(std::floor(cameraPosition.x / CHUNK_SIZE));
 	const int cameraZ = static_cast<int>(std::floor(cameraPosition.z / CHUNK_SIZE));
+	const int rings = static_cast<int>(FOG_END / CHUNK_SIZE) + 1;
 
-	for (int z = cameraZ - VIEW_BOULDER_CHUNKS; z <= cameraZ + VIEW_BOULDER_CHUNKS; ++z) {
-		for (int x = cameraX - VIEW_BOULDER_CHUNKS; x <= cameraX + VIEW_BOULDER_CHUNKS; ++x) {
+	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
+		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
 			std::pair<int, int> key(x, z);
-			if (chunks.count(key) == 0)
+			if (chunkDistance(x, z, cameraPosition) < FOG_END && chunks.count(key) == 0)
 				chunks[key] = placeBoulders(x, z, models);
 		}
 	}
 
 	for (auto it = chunks.begin(); it != chunks.end();) {
-		const int distanceX = std::abs(it->first.first - cameraX);
-		const int distanceZ = std::abs(it->first.second - cameraZ);
-		if (distanceX > VIEW_BOULDER_CHUNKS || distanceZ > VIEW_BOULDER_CHUNKS)
+		if (chunkDistance(it->first.first, it->first.second, cameraPosition) >= FOG_END)
 			it = chunks.erase(it);
 		else
 			++it;
@@ -228,7 +230,7 @@ void Boulders::renderDepth(const glm::mat4 &lightMatrix) const {
 	glBindVertexArray(0);
 }
 
-void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap) const {
+void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap, const glm::vec3 &cameraPosition) const {
 	glUseProgram(programID);
 
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
@@ -244,6 +246,13 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirecti
 	glActiveTexture(GL_TEXTURE3);
 	glBindTexture(GL_TEXTURE_2D, shadowMap);
 	glUniform1i(shadowMapID, 3);
+
+	glActiveTexture(GL_TEXTURE4);
+	glBindTexture(GL_TEXTURE_2D, skyTextureID);
+	glUniform1i(skySamplerID, 4);
+	glUniform3fv(cameraPositionID, 1, &cameraPosition[0]);
+	glUniform1f(fogDistanceID, VIEW_DISTANCE);
+	glUniform1f(fogFadeID, FOG_FADE);
 
 	for (int i = 0; i < BOULDER_MODELS; ++i) {
 		glActiveTexture(GL_TEXTURE0);

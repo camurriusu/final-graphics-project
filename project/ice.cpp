@@ -4,15 +4,13 @@
 
 #include <iostream>
 
-// Stay within loaded terrain
-static constexpr float HALF_SIZE = VIEW_CHUNKS * CHUNK_SIZE;
-
 void Ice::initialize(const GLuint textures[5]) {
+	// One square the size of a terrain chunk
 	constexpr GLfloat vertex_buffer_data[12] = {
-		-HALF_SIZE, 0.0f, HALF_SIZE,
-		HALF_SIZE, 0.0f, HALF_SIZE,
-		HALF_SIZE, 0.0f, -HALF_SIZE,
-		-HALF_SIZE, 0.0f, -HALF_SIZE,
+		0.0f, 0.0f, CHUNK_SIZE,
+		CHUNK_SIZE, 0.0f, CHUNK_SIZE,
+		CHUNK_SIZE, 0.0f, 0.0f,
+		0.0f, 0.0f, 0.0f,
 	};
 
 	constexpr GLuint index_buffer_data[6] = {
@@ -44,6 +42,8 @@ void Ice::initialize(const GLuint textures[5]) {
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
 	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
 	shadowMapID = glGetUniformLocation(programID, "shadowMap");
+	fogDistanceID = glGetUniformLocation(programID, "fogDistance");
+	fogFadeID = glGetUniformLocation(programID, "fogFade");
 
 	const char *samplerNames[5] = {"iceTexture", "frostTexture", "iceNormalMap", "frostNormalMap", "skyTexture"};
 	for (int i = 0; i < 5; ++i) {
@@ -52,14 +52,10 @@ void Ice::initialize(const GLuint textures[5]) {
 	}
 }
 
-void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap) const {
+void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap, const Terrain &terrain) const {
 	glUseProgram(programID);
 
-	// Follow camera so ice never ends
-	const glm::vec3 modelOffset(cameraPosition.x, ICE_HEIGHT, cameraPosition.z);
-
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
-	glUniform3fv(modelOffsetID, 1, &modelOffset[0]);
 	glUniform3fv(cameraPositionID, 1, &cameraPosition[0]);
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
@@ -68,6 +64,8 @@ void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition,
 	glActiveTexture(GL_TEXTURE5);
 	glBindTexture(GL_TEXTURE_2D, shadowMap);
 	glUniform1i(shadowMapID, 5);
+	glUniform1f(fogDistanceID, VIEW_DISTANCE);
+	glUniform1f(fogFadeID, FOG_FADE);
 
 	for (int i = 0; i < 5; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);
@@ -75,8 +73,16 @@ void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition,
 		glUniform1i(samplerIDs[i], i);
 	}
 
+	// Draw ice under every loaded terrain chunk, so it never goes past the terrain
 	glBindVertexArray(vertexArrayID);
-	glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, (void*)0);
+	for (const auto &chunk : terrain.chunks) {
+		if (!chunk.second.hasIce)
+			continue;
+
+		const glm::vec3 modelOffset(chunk.first.first * CHUNK_SIZE, ICE_HEIGHT, chunk.first.second * CHUNK_SIZE);
+		glUniform3fv(modelOffsetID, 1, &modelOffset[0]);
+		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, (void*)0);
+	}
 	glBindVertexArray(0);
 }
 

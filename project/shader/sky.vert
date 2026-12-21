@@ -6,6 +6,7 @@ layout(location = 1) in vec2 vertexUV;
 
 // Output data, to be interpolated for each fragment
 out vec2 uv;
+out vec3 direction;
 
 // Matrix for vertex transformation
 uniform mat4 MVP;
@@ -16,4 +17,7 @@ void main() {
 
     // Pass UV to the fragment shader
     uv = vertexUV;
+
+    // Direction from camera, for below the horizon
+    direction = vertexPosition;
 }

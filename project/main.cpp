@@ -39,15 +39,16 @@ static glm::vec3 lookat;
 static glm::vec3 up(0.0f, 1.0f, 0.0f);
 static float FoV = 45.0f;
 static float zNear = 0.5f;
-static float zFar = 1000.0f;
+static float zFar = 2000.0f;
 
 // Sun taking direction from skybox
 static glm::vec3 sunDirection(0.16f, 0.47f, 0.87f);
 // Shadow mapping
-static constexpr int SHADOW_MAP_SIZE = 8192;
-// Shadows cover part of the loaded terrain
-static constexpr float SHADOW_HALF_SIZE = VIEW_CHUNKS * CHUNK_SIZE * 0.4f;
-static constexpr float SHADOW_DEPTH = 500.0f;
+static constexpr int SHADOW_MAP_SIZE = 16384;
+static constexpr float HILL_HEIGHT_MARGIN = 200.0f;
+// Shadows cover until fog is full
+static constexpr float SHADOW_HALF_SIZE = FOG_END;
+static constexpr float SHADOW_DEPTH = SHADOW_HALF_SIZE + HILL_HEIGHT_MARGIN;
 static GLuint depthFBO = 0;
 static GLuint depthTexture = 0;
 
@@ -56,9 +57,12 @@ static glm::vec3 sunIntensity(5.0f, 4.8f, 4.5f);
 // View control
 static float viewAzimuth = glm::radians(-90.0f);
 static float viewPolar = glm::radians(90.0f);
-static float cameraSpeed = 20.0f;
+static float cameraSpeed = 80.0f;
 static float mouseSensitivity = 0.002f;
 static double lastMouseX, lastMouseY;
+
+// Ignore the jump when GLFW recentres the cursor after switching fullscreen
+static bool skipMouseJump = false;
 
 // Use GL_SRGB for colour images and GL_RGB for normal maps
 static GLuint LoadTextureTileBox(const char *texture_file_path, const GLint format, const bool flipGreen = false) {
@@ -139,7 +143,7 @@ int main() {
 	// Create depth texture
 	glGenTextures(1, &depthTexture);
 	glBindTexture(GL_TEXTURE_2D, depthTexture);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -169,7 +173,7 @@ int main() {
 
 	// Terrain
 	Terrain terrain{};
-	GLuint terrainTextures[11] = {
+	GLuint terrainTextures[12] = {
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB),
 		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB),
@@ -181,6 +185,7 @@ int main() {
 		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RGB),
+		sky.textureID,
 	};
 	terrain.initialize(terrainTextures);
 	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
@@ -198,7 +203,7 @@ int main() {
 
 	// Boulders
 	Boulders boulders{};
-	boulders.initialize(terrainTextures[2]);
+	boulders.initialize(terrainTextures[2], sky.textureID);
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -227,9 +232,8 @@ int main() {
 		boulders.update(eye_center);
 
 		// Pass 1: depth from the sun
-		// Centre shadows on ground in front of camera
-		glm::vec3 shadowCentre = eye_center + glm::vec3(cos(viewAzimuth), 0.0f, sin(viewAzimuth)) * SHADOW_HALF_SIZE * 0.5f;
-		shadowCentre.y = terrainHeight(shadowCentre.x, shadowCentre.z);
+		// Centre shadows on ground below camera
+		glm::vec3 shadowCentre(eye_center.x, terrainHeight(eye_center.x, eye_center.z), eye_center.z);
 		glm::mat4 lightVP = sunLightMatrix(shadowCentre);
 		glBindFramebuffer(GL_FRAMEBUFFER, depthFBO);
 		glViewport(0, 0, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
@@ -243,12 +247,12 @@ int main() {
 
 		glm::mat4 skyVP = projectionMatrix * glm::mat4(glm::mat3(viewMatrix));
 		glDepthMask(GL_FALSE);
-		sky.render(skyVP);
+		sky.render(skyVP, sunDirection);
 		glDepthMask(GL_TRUE);
 
-		terrain.render(vp, sunDirection, sunIntensity, lightVP, depthTexture);
-		boulders.render(vp, sunDirection, sunIntensity, lightVP, depthTexture);
-		ice.render(vp, eye_center, sunDirection, sunIntensity, lightVP, depthTexture);
+		terrain.render(vp, sunDirection, sunIntensity, lightVP, depthTexture, eye_center);
+		boulders.render(vp, sunDirection, sunIntensity, lightVP, depthTexture, eye_center);
+		ice.render(vp, eye_center, sunDirection, sunIntensity, lightVP, depthTexture, terrain);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
@@ -281,7 +285,7 @@ int main() {
 	terrain.cleanup();
 	ice.cleanup();
 	boulders.cleanup();
-	glDeleteTextures(11, terrainTextures);
+	glDeleteTextures(11, terrainTextures);	// sky deletes its own texture
 	glDeleteTextures(4, iceTextures);
 	glDeleteFramebuffers(1, &depthFBO);
 	glDeleteTextures(1, &depthTexture);
@@ -305,6 +309,8 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 // Switch between fullscreen and windowed
 static void toggleFullscreen() {
+	skipMouseJump = true;
+
 	if (!fullscreen) {
 		// Save window position and size
 		glfwGetWindowPos(window, &windowedX, &windowedY);
@@ -317,6 +323,7 @@ static void toggleFullscreen() {
 		glfwSetWindowMonitor(window, NULL, windowedX, windowedY, windowedWidth, windowedHeight, 0);
 	}
 	fullscreen = !fullscreen;
+
 }
 
 // Sun's view and projection for shadow map
@@ -343,6 +350,11 @@ static void cursor_callback(GLFWwindow *window, double xpos, double ypos) {
 	float dy = float(ypos - lastMouseY);
 	lastMouseX = xpos;
 	lastMouseY = ypos;
+
+	if (skipMouseJump) {
+		skipMouseJump = false;
+		return;
+	}
 
 	viewAzimuth += dx * mouseSensitivity;
 	viewPolar += dy * mouseSensitivity;
