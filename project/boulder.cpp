@@ -6,17 +6,10 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
 
-// GLTF model loader
-#define TINYGLTF_IMPLEMENTATION
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include <tiny_gltf.h>
-
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <random>
-
-#define BUFFER_OFFSET(i) ((char *)NULL + (i))
 
 // Placement settings
 static constexpr int MAX_GROUPS = 2;
@@ -25,79 +18,6 @@ static constexpr float GROUP_RADIUS = 15.0f;
 static constexpr float MIN_LENGTH = 4.0f;
 static constexpr float MAX_LENGTH = 18.0f;
 static constexpr float MAX_SLOPE = 0.5f;
-
-static GLuint LoadModelTexture(const tinygltf::Model &model, const int textureIndex, const GLint format) {
-	const tinygltf::Image &image = model.images[model.textures[textureIndex].source];
-	return CreateTextureTileBox(image.image.data(), image.width, image.height, format, GL_RGBA);
-}
-
-void BoulderModel::initialize(const char *filename) {
-	tinygltf::Model model;
-	tinygltf::TinyGLTF loader;
-	std::string err;
-	std::string warn;
-
-	if (!loader.LoadASCIIFromFile(&model, &err, &warn, filename)) {
-		std::cout << "Failed to load glTF: " << filename << " " << err << std::endl;
-		return;
-	}
-
-	glGenVertexArrays(1, &vertexArrayID);
-	glBindVertexArray(vertexArrayID);
-
-	for (size_t i = 0; i < model.bufferViews.size(); ++i) {
-		const tinygltf::BufferView &bufferView = model.bufferViews[i];
-		const tinygltf::Buffer &buffer = model.buffers[bufferView.buffer];
-
-		GLuint vbo;
-		glGenBuffers(1, &vbo);
-		glBindBuffer(bufferView.target, vbo);
-		glBufferData(bufferView.target, bufferView.byteLength,
-			&buffer.data.at(0) + bufferView.byteOffset, GL_STATIC_DRAW);
-		bufferIDs[(int)i] = vbo;
-	}
-
-	// Each boulder is a single mesh with one primitive
-	const tinygltf::Primitive &primitive = model.meshes[0].primitives[0];
-
-	for (const auto &attrib : primitive.attributes) {
-		int vaa = -1;
-		if (attrib.first == "POSITION") vaa = 0;
-		if (attrib.first == "NORMAL") vaa = 1;
-		if (attrib.first == "TEXCOORD_0") vaa = 2;
-		if (vaa == -1) continue;
-
-		const tinygltf::Accessor &accessor = model.accessors[attrib.second];
-		glBindBuffer(GL_ARRAY_BUFFER, bufferIDs[accessor.bufferView]);
-		glEnableVertexAttribArray(vaa);
-		glVertexAttribPointer(vaa, accessor.type, accessor.componentType, GL_FALSE,
-			accessor.ByteStride(model.bufferViews[accessor.bufferView]), BUFFER_OFFSET(accessor.byteOffset));
-	}
-
-	const tinygltf::Accessor &indexAccessor = model.accessors[primitive.indices];
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufferIDs[indexAccessor.bufferView]);
-	indexCount = (GLsizei)indexAccessor.count;
-	indexType = indexAccessor.componentType;
-	glBindVertexArray(0);
-
-	// Find longest side
-	const tinygltf::Accessor &positions = model.accessors[primitive.attributes.at("POSITION")];
-	length = 0.0f;
-	for (int i = 0; i < 3; ++i)
-		length = std::max(length, float(positions.maxValues[i] - positions.minValues[i]));
-
-	const tinygltf::Material &material = model.materials[primitive.material];
-	textureID = LoadModelTexture(model, material.pbrMetallicRoughness.baseColorTexture.index, GL_SRGB);
-	normalMapID = LoadModelTexture(model, material.normalTexture.index, GL_RGB);
-}
-
-void BoulderModel::cleanup() const {
-	for (const auto &buffer : bufferIDs)
-		glDeleteBuffers(1, &buffer.second);
-	glDeleteVertexArrays(1, &vertexArrayID);
-	glDeleteTextures(1, &textureID);
-	glDeleteTextures(1, &normalMapID);
-}
 
 void Boulders::initialize(const GLuint snowTexture) {
 	snowTextureID = snowTexture;
@@ -108,7 +28,7 @@ void Boulders::initialize(const GLuint snowTexture) {
 	models[3].initialize("../project/model/boulders/dec_rock_07_2k/dec_rock_07_2k.gltf");
 	models[4].initialize("../project/model/boulders/dec_rock_09_2k/dec_rock_09_2k.gltf");
 
-	programID = LoadShadersFromFile("../project/shader/boulder.vert", "../project/shader/boulder.frag", "../project/shader/common.frag");
+	programID = LoadShadersFromFile("../project/shader/model.vert", "../project/shader/boulder.frag", "../project/shader/common.frag");
 	if (programID == 0) std::cerr << "Failed to load shaders." << std::endl;
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelMatrixID = glGetUniformLocation(programID, "modelMatrix");
@@ -125,7 +45,7 @@ void Boulders::initialize(const GLuint snowTexture) {
 }
 
 // Place groups of boulders in a chunk
-static std::vector<Boulder> placeBoulders(const int chunkX, const int chunkZ, const BoulderModel models[BOULDER_MODELS]) {
+static std::vector<Boulder> placeBoulders(const int chunkX, const int chunkZ, const Model models[BOULDER_MODELS]) {
 	// Same seed gives same boulders when camera returns
 	std::mt19937 gen(unsigned(chunkX) * 73856093u ^ unsigned(chunkZ) * 19349663u);
 	std::uniform_real_distribution<float> random(0.0f, 1.0f);
@@ -206,14 +126,12 @@ void Boulders::renderDepth(const glm::mat4 &lightMatrix) const {
 			if (!isBoulderVisible(lightMatrix, boulder))
 				continue;
 
-			const BoulderModel &model = models[boulder.model];
+			const Model &model = models[boulder.model];
 			const glm::mat4 mvp = lightMatrix * boulder.modelMatrix;
 			glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
-			glBindVertexArray(model.vertexArrayID);
-			glDrawElements(GL_TRIANGLES, model.indexCount, model.indexType, (void*)0);
+			model.draw();
 		}
 	}
-	glBindVertexArray(0);
 }
 
 void Boulders::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
@@ -226,22 +144,20 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) c
 			if (!isBoulderVisible(cameraMatrix, boulder))
 				continue;
 
-			const BoulderModel &model = models[boulder.model];
+			const Model &model = models[boulder.model];
 			const GLuint textures[3] = {model.textureID, model.normalMapID, snowTextureID};
 			BindTextures(textures, 3);
 
 			const glm::mat4 mvp = cameraMatrix * boulder.modelMatrix;
 			glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
 			glUniformMatrix4fv(modelMatrixID, 1, GL_FALSE, &boulder.modelMatrix[0][0]);
-			glBindVertexArray(model.vertexArrayID);
-			glDrawElements(GL_TRIANGLES, model.indexCount, model.indexType, (void*)0);
+			model.draw();
 		}
 	}
-	glBindVertexArray(0);
 }
 
 void Boulders::cleanup() const {
-	for (const BoulderModel &model : models)
+	for (const Model &model : models)
 		model.cleanup();
 	glDeleteProgram(programID);
 	glDeleteProgram(depthProgramID);

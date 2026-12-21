@@ -8,25 +8,11 @@
 #include <utility>
 #include <vector>
 
+#include <render/model.h>
+
 #include "lighting.h"
 
 constexpr int BOULDER_MODELS = 5;
-
-struct BoulderModel {
-	GLuint vertexArrayID;
-	std::map<int, GLuint> bufferIDs;
-	GLuint textureID;
-	GLuint normalMapID;
-
-	GLsizei indexCount;
-	GLenum indexType;
-
-	// Longest side, used for scaling
-	float length;
-
-	void initialize(const char *filename);
-	void cleanup() const;
-};
 
 struct Boulder {
 	int model;
@@ -35,7 +21,7 @@ struct Boulder {
 };
 
 struct Boulders {
-	BoulderModel models[BOULDER_MODELS];
+	Model models[BOULDER_MODELS];
 
 	// Boulders in each terrain chunk near camera
 	std::map<std::pair<int, int>, std::vector<Boulder>> chunks;

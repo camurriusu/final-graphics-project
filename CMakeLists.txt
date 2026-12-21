@@ -31,11 +31,13 @@ add_executable(final_project
 	project/terrain.cpp
 	project/ice.cpp
 	project/boulder.cpp
+	project/drone.cpp
 	project/postprocess.cpp
 	project/bloom.cpp
 	project/ssao.cpp
 	project/render/shader.cpp
 	project/render/texture.cpp
+	project/render/model.cpp
 )
 target_link_libraries(final_project
 	${OPENGL_LIBRARY}

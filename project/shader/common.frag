@@ -97,6 +97,22 @@ float shadowAmount(vec3 position, vec3 normal) {
 	return shadowTest(shadowMaps[1], farProj, FAR_SHADOW_BIAS * slope);
 }
 
+// Lean a normal by the red and green of a normal map
+vec3 tiltNormal(vec3 normal, vec2 tilt, vec3 position, vec2 uv) {
+	// Find directions of texture across surface
+	vec3 dx = dFdx(position);
+	vec3 dy = dFdy(position);
+	vec2 uvDx = dFdx(uv);
+	vec2 uvDy = dFdy(uv);
+	float side = sign(uvDx.x * uvDy.y - uvDy.x * uvDx.y);
+	vec3 tangent = normalize(dx * uvDy.y - dy * uvDx.y) * side;
+
+	// Points up the image, like green in the normal map
+	vec3 bitangent = normalize(dx * uvDy.x - dy * uvDx.x) * side;
+
+	return normalize(normal + tangent * tilt.x + bitangent * tilt.y);
+}
+
 // Matte surface lit by the sun and the sky
 vec3 diffuseLight(vec3 color, vec3 n, float shadow) {
 	float cosineRule = max(dot(n, sunDirection), 0.0);

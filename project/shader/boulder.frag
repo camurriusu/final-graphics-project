@@ -18,21 +18,10 @@ void main() {
 	vec3 color = texture(textureSampler, uv).rgb;
 	color = vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))) * BRIGHTNESS;
 
-	// Find directions of texture across surface
-	vec3 dx = dFdx(worldPosition);
-	vec3 dy = dFdy(worldPosition);
-	vec2 uvDx = dFdx(uv);
-	vec2 uvDy = dFdy(uv);
-	float side = sign(uvDx.x * uvDy.y - uvDy.x * uvDx.y);
-	vec3 tangent = normalize(dx * uvDy.y - dy * uvDx.y) * side;
-
-	// Points up the image, like green in the normal map
-	vec3 bitangent = normalize(dx * uvDy.x - dy * uvDx.x) * side;
-
 	// Normal mapping
-	vec2 tilt = (texture(normalMap, uv).rg * 2.0 - 1.0) * BUMP_STRENGTH;
 	vec3 normal = normalize(worldNormal);
-	vec3 n = normalize(normal + tangent * tilt.x + bitangent * tilt.y);
+	vec2 tilt = (texture(normalMap, uv).rg * 2.0 - 1.0) * BUMP_STRENGTH;
+	vec3 n = tiltNormal(normal, tilt, worldPosition, uv);
 
 	// Little snow on flattest tops
 	vec3 snow = texture(snowTexture, worldPosition.xz / SNOW_TILE_SIZE).rgb * SNOW_BRIGHTNESS;

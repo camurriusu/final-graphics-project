@@ -9,6 +9,7 @@
 #include "terrain.h"
 #include "ice.h"
 #include "boulder.h"
+#include "drone.h"
 #include "postprocess.h"
 
 #include <cmath>
@@ -28,23 +29,28 @@ static void key_callback(GLFWwindow *window, int key, int scancode, int action, 
 static void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 static void toggleFullscreen();
 static void cursor_callback(GLFWwindow *window, double xpos, double ypos);
-static void updateCamera(float deltaTime);
+static void moveDrone(float deltaTime);
+static void updateCamera();
 
 // OpenGL camera view parameters
-static glm::vec3 eye_center(0.0f, 5.0f, 20.0f);
+static glm::vec3 eye_center;
 static glm::vec3 lookat;
 static glm::vec3 up(0.0f, 1.0f, 0.0f);
 static float FoV = 45.0f;
 static float zNear = 0.5f;
 static float zFar = 2000.0f;
 
+// Player, the camera follows it
+static Drone drone;
+
 // Global so it can be resized with the window
 static PostProcess postProcess;
 
 // View control
 static float viewAzimuth = glm::radians(-90.0f);
-static float viewPolar = glm::radians(90.0f);
-static float cameraSpeed = 80.0f;
+static float viewPolar = glm::radians(80.0f);
+static float viewDistance = 14.0f;
+static float droneSpeed = 80.0f;
 static float mouseSensitivity = 0.002f;
 static double lastMouseX, lastMouseY;
 
@@ -112,7 +118,6 @@ int main() {
 	// Terrain
 	Terrain terrain{};
 	terrain.initialize();
-	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
 
 	// Ice
 	Ice ice{};
@@ -121,6 +126,10 @@ int main() {
 	// Boulders
 	Boulders boulders{};
 	boulders.initialize(terrain.textureIDs[SNOW_TEXTURE]);
+
+	// Drone
+	drone.initialize();
+	drone.position = glm::vec3(0.0f, terrainHeight(0.0f, 20.0f) + 10.0f, 20.0f);
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -136,7 +145,8 @@ int main() {
 		float deltaTime = float(currentTime - lastTime);
 		lastTime = currentTime;
 
-		updateCamera(deltaTime);
+		moveDrone(deltaTime);
+		updateCamera();
 
 		// Rendering
 		projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
@@ -153,6 +163,10 @@ int main() {
 				continue;
 			terrain.renderDepth(lighting.lightMatrices[i]);
 			boulders.renderDepth(lighting.lightMatrices[i]);
+
+			// Only in the near map, since the far one keeps old frames
+			if (i == 0)
+				drone.renderDepth(lighting.lightMatrices[i]);
 		}
 
 		// Pass 2: scene from the camera, into the HDR texture
@@ -165,6 +179,7 @@ int main() {
 
 		terrain.render(vp, lighting);
 		boulders.render(vp, lighting);
+		drone.render(vp, lighting);
 		ice.render(vp, lighting, terrain);
 
 		// Pass 3: SSAO, bloom, tone mapping and gamma onto the screen
@@ -201,6 +216,7 @@ int main() {
 	terrain.cleanup();
 	ice.cleanup();
 	boulders.cleanup();
+	drone.cleanup();
 	lighting.cleanup();
 	postProcess.cleanup();
 
@@ -252,14 +268,14 @@ static void cursor_callback(GLFWwindow *window, double xpos, double ypos) {
 	}
 
 	viewAzimuth += dx * mouseSensitivity;
-	viewPolar += dy * mouseSensitivity;
+	viewPolar -= dy * mouseSensitivity;
 
 	// Stop camera from flipping over
 	viewPolar = glm::clamp(viewPolar, 0.05f, glm::pi<float>() - 0.05f);
 }
 
-// Move camera with keyboard
-static void updateCamera(float deltaTime) {
+// Move drone with keyboard
+static void moveDrone(float deltaTime) {
 	glm::vec3 forward(cos(viewAzimuth), 0.0f, sin(viewAzimuth));
 	glm::vec3 right = glm::cross(forward, up);
 	glm::vec3 direction(0.0f);
@@ -273,11 +289,19 @@ static void updateCamera(float deltaTime) {
 
 	// Keep same speed diagonally
 	if (glm::length(direction) > 0.0f)
-		eye_center += glm::normalize(direction) * cameraSpeed * deltaTime;
+		drone.position += glm::normalize(direction) * droneSpeed * deltaTime;
 
-	lookat.x = eye_center.x + sin(viewPolar) * cos(viewAzimuth);
-	lookat.y = eye_center.y + cos(viewPolar);
-	lookat.z = eye_center.z + sin(viewPolar) * sin(viewAzimuth);
+	drone.update(viewAzimuth);
+}
+
+// Follow the drone from behind
+static void updateCamera() {
+	// Look just above the drone so it doesn't block the view
+	lookat = drone.position + up * 3.0f;
+
+	eye_center.x = lookat.x - viewDistance * sin(viewPolar) * cos(viewAzimuth);
+	eye_center.y = lookat.y + viewDistance * cos(viewPolar);
+	eye_center.z = lookat.z - viewDistance * sin(viewPolar) * sin(viewAzimuth);
 }
 
 // Handle key presses
