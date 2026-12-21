@@ -1,0 +1,110 @@
+#version 330 core
+
+// Put before the other fragment shaders by LoadShadersFromFile
+
+uniform vec3 sunDirection;
+uniform vec3 sunIntensity;
+uniform vec3 cameraPosition;
+uniform sampler2D skyTexture;
+
+// Shadow mapping
+uniform sampler2D shadowMaps[2];
+uniform mat4 lightSpaceMatrices[2];
+
+// Fog
+uniform float fogDistance;
+uniform float fogFade;
+
+const float PI = 3.14159265359;
+const vec3 ambient = vec3(0.3, 0.35, 0.45);
+const float FOG_COLOR_HEIGHT = 0.1;
+
+// Far shadow map has bigger pixels, so it needs a bigger bias
+const float NEAR_SHADOW_BIAS = 1e-4;
+const float FAR_SHADOW_BIAS = 4e-4;
+const float MAX_BIAS_SCALE = 20.0;
+
+// Undo gamma and tone mapping, so the sky image matches the HDR scene
+vec3 toHDR(vec3 c) {
+	c = pow(c, vec3(2.2));
+	return c / max(1.0 - c, 0.05);
+}
+
+// Find sky colour in a direction, using same layout as skybox
+vec3 skyColor(vec3 d) {
+	vec3 a = abs(d);
+	float longest = max(a.x, max(a.y, a.z));
+
+	// Stay inside each face
+	d = d / longest * 0.999;
+
+	vec2 uv;
+	if (longest == a.y)
+		uv = vec2(0.375 - d.x / 8.0, d.y > 0.0 ? (1.0 + d.z) / 6.0 : (5.0 - d.z) / 6.0);
+	else if (longest == a.z)
+		uv = vec2(d.z > 0.0 ? 0.375 - d.x / 8.0 : 0.875 + d.x / 8.0, 0.5 - d.y / 6.0);
+	else
+		uv = vec2(d.x > 0.0 ? 0.125 + d.z / 8.0 : 0.625 - d.z / 8.0, 0.5 - d.y / 6.0);
+
+	return toHDR(textureLod(skyTexture, uv, 0.0).rgb);
+}
+
+// Sky colour just above the horizon
+vec3 horizonColor(vec2 d) {
+	return skyColor(vec3(d.x, FOG_COLOR_HEIGHT, d.y));
+}
+
+// Blend horizon colours towards the sun, away from it and on both sides
+vec3 horizonFogColor(vec2 direction) {
+	vec2 sunSide = normalize(sunDirection.xz);
+	vec2 side = vec2(-sunSide.y, sunSide.x);
+
+	// Squared cosines add up to 1
+	direction = normalize(direction);
+	float a = dot(direction, sunSide);
+	float b = dot(direction, side);
+	return horizonColor(a > 0.0 ? sunSide : -sunSide) * a * a
+		+ horizonColor(b > 0.0 ? side : -side) * b * b;
+}
+
+// Linear fog beyond the view distance
+vec3 applyFog(vec3 v, vec3 position) {
+	vec3 toPoint = position - cameraPosition;
+	float fogAmount = clamp((length(toPoint) - fogDistance) / fogFade, 0.0, 1.0);
+	return mix(v, horizonFogColor(toPoint.xz), fogAmount);
+}
+
+// Compare depth with a shadow map
+float shadowTest(sampler2D shadowMap, vec3 proj, float bias) {
+	float existingDepth = texture(shadowMap, proj.xy).r;
+	return (proj.z >= existingDepth + bias) ? 0.0 : 1.0;
+}
+
+// 0 in shadow, 1 in sunlight
+float shadowAmount(vec3 position, vec3 normal) {
+	// Bias grows where sunlight grazes the surface, by the tangent of the angle
+	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
+	float slope = clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
+
+	// Near map where it covers the point, otherwise far map
+	vec3 nearProj = (lightSpaceMatrices[0] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
+	if (nearProj == clamp(nearProj, 0.0, 1.0))
+		return shadowTest(shadowMaps[0], nearProj, NEAR_SHADOW_BIAS * slope);
+
+	vec3 farProj = (lightSpaceMatrices[1] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
+	return shadowTest(shadowMaps[1], farProj, FAR_SHADOW_BIAS * slope);
+}
+
+// Random number from 0 to 1 for each tile
+float random(vec2 tile) {
+	return fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Smooth noise from 0 to 1
+float noise(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	float bottom = mix(random(cell), random(cell + vec2(1, 0)), f.x);
+	float top = mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), f.x);
+	return mix(bottom, top, f.y);
+}

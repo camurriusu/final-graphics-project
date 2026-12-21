@@ -3,14 +3,11 @@
 
 #include <iostream>
 
-// Only parts brighter than this glow
-static constexpr float BLOOM_THRESHOLD = 2.0f;
-static constexpr float BLOOM_STRENGTH = 1.6f;
-
 // Horizontal and vertical blur passes
 static constexpr int BLUR_PASSES = 4;
 
-static GLuint CreateColorTexture(const int w, const int h) {
+// HDR texture to draw into
+GLuint CreateColorTexture(const int w, const int h) {
 	GLuint texture;
 	glGenTextures(1, &texture);
 	glBindTexture(GL_TEXTURE_2D, texture);
@@ -32,9 +29,12 @@ void Bloom::initialize(const int screenWidth, const int screenHeight) {
 	if (brightProgramID == 0 || blurProgramID == 0 || finalProgramID == 0)
 		std::cerr << "Failed to load bloom shaders." << std::endl;
 
-	thresholdID = glGetUniformLocation(brightProgramID, "threshold");
 	directionID = glGetUniformLocation(blurProgramID, "direction");
-	strengthID = glGetUniformLocation(finalProgramID, "strength");
+
+	glUseProgram(finalProgramID);
+	glUniform1i(glGetUniformLocation(finalProgramID, "sceneTexture"), 0);
+	glUniform1i(glGetUniformLocation(finalProgramID, "bloomTexture"), 1);
+	glUniform1i(glGetUniformLocation(finalProgramID, "ssaoTexture"), 2);
 
 	glGenFramebuffers(1, &sceneFBO);
 	glGenFramebuffers(2, blurFBOs);
@@ -94,7 +94,6 @@ void Bloom::render(const GLuint ssaoTexture) const {
 	glBindFramebuffer(GL_FRAMEBUFFER, blurFBOs[0]);
 	glViewport(0, 0, width / 2, height / 2);
 	glUseProgram(brightProgramID);
-	glUniform1f(thresholdID, BLOOM_THRESHOLD);
 	glBindTexture(GL_TEXTURE_2D, sceneTexture);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
@@ -116,10 +115,6 @@ void Bloom::render(const GLuint ssaoTexture) const {
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	glViewport(0, 0, width, height);
 	glUseProgram(finalProgramID);
-	glUniform1f(strengthID, BLOOM_STRENGTH);
-	glUniform1i(glGetUniformLocation(finalProgramID, "sceneTexture"), 0);
-	glUniform1i(glGetUniformLocation(finalProgramID, "bloomTexture"), 1);
-	glUniform1i(glGetUniformLocation(finalProgramID, "ssaoTexture"), 2);
 	glBindTexture(GL_TEXTURE_2D, sceneTexture);
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, blurTextures[0]);

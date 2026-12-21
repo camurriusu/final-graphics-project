@@ -20,6 +20,7 @@ include_directories(
 
 add_executable(final_project
 	project/main.cpp
+	project/lighting.cpp
 	project/skybox.cpp
 	project/terrain.cpp
 	project/ice.cpp

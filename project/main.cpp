@@ -4,7 +4,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
 
-#include <render/shader.h>
+#include "lighting.h"
 #include "skybox.h"
 #include "terrain.h"
 #include "ice.h"
@@ -33,7 +33,6 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 static void toggleFullscreen();
 static void cursor_callback(GLFWwindow *window, double xpos, double ypos);
 static void updateCamera(float deltaTime);
-static glm::mat4 sunLightMatrix(const glm::vec3 &centre, float halfSize, int mapSize);
 
 // OpenGL camera view parameters
 static glm::vec3 eye_center(0.0f, 5.0f, 20.0f);
@@ -43,24 +42,9 @@ static float FoV = 45.0f;
 static float zNear = 0.5f;
 static float zFar = 2000.0f;
 
-// Sun taking direction from skybox
-static glm::vec3 sunDirection(0.16f, 0.47f, 0.87f);
-// Shadow mapping
-// Near map is detailed, far map covers until fog is full
-static constexpr int SHADOW_MAP_SIZES[SHADOW_CASCADES] = {4096, 8192};
-static constexpr float SHADOW_HALF_SIZES[SHADOW_CASCADES] = {150.0f, FOG_END};
-static constexpr float HILL_HEIGHT_MARGIN = 200.0f;
-
-// Same depth range for all maps, so near maps still see casters far towards the sun
-static constexpr float SHADOW_DEPTH = FOG_END + HILL_HEIGHT_MARGIN;
-static GLuint depthFBOs[SHADOW_CASCADES];
-static GLuint depthTextures[SHADOW_CASCADES];
-
 // Bloom, also holds the HDR scene
 static Bloom bloom;
 static Ssao ssao;
-
-static glm::vec3 sunIntensity(5.0f, 4.8f, 4.5f);
 
 // View control
 static float viewAzimuth = glm::radians(-90.0f);
@@ -152,31 +136,6 @@ int main() {
 	bloom.initialize(windowWidth, windowHeight);
 	ssao.initialize(windowWidth, windowHeight);
 
-	// Create depth texture and FBO for each shadow map
-	glGenTextures(SHADOW_CASCADES, depthTextures);
-	glGenFramebuffers(SHADOW_CASCADES, depthFBOs);
-	for (int i = 0; i < SHADOW_CASCADES; ++i) {
-		glBindTexture(GL_TEXTURE_2D, depthTextures[i]);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, SHADOW_MAP_SIZES[i], SHADOW_MAP_SIZES[i], 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-		const GLfloat borderColor[] = {1.0f, 1.0f, 1.0f, 1.0f};
-		glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
-		glBindTexture(GL_TEXTURE_2D, 0);
-
-		// Attach texture as depth buffer
-		glBindFramebuffer(GL_FRAMEBUFFER, depthFBOs[i]);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTextures[i], 0);
-		glDrawBuffer(GL_NONE);
-		glReadBuffer(GL_NONE);
-	}
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-	// Background
-	glClearColor(0.5f, 0.7f, 0.9f, 0.0f);
-
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_CULL_FACE);
 
@@ -184,9 +143,13 @@ int main() {
 	Skybox sky{};
 	sky.initialize();
 
+	// Sun, shadow maps and fog
+	Lighting lighting{};
+	lighting.initialize(sky.textureID);
+
 	// Terrain
 	Terrain terrain{};
-	GLuint terrainTextures[12] = {
+	GLuint terrainTextures[TERRAIN_TEXTURES] = {
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB),
 		LoadTextureTileBox("../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/snow_02_2k.gltf/textures/snow_02_diff_2k.jpg", GL_SRGB),
@@ -198,25 +161,23 @@ int main() {
 		LoadTextureTileBox("../project/textures/snow_floor_2k.gltf/textures/snow_floor_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/gravel_stones_2k.gltf/textures/gravel_stones_nor_gl_2k.jpg", GL_RGB),
 		LoadTextureTileBox("../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_Height.png", GL_RGB),
-		sky.textureID,
 	};
 	terrain.initialize(terrainTextures);
 	eye_center.y = terrainHeight(eye_center.x, eye_center.z) + 10.0f;
 
 	// Ice
 	Ice ice{};
-	GLuint iceTextures[5] = {
+	GLuint iceTextures[ICE_TEXTURES] = {
 		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_color_2k.jpg", GL_SRGB),
 		LoadTextureTileBox("../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_BaseColor.png", GL_SRGB),
 		LoadTextureTileBox("../project/textures/ground_0031_2k_8WrVeG/ground_0031_normal_opengl_2k.png", GL_RGB),
 		LoadTextureTileBox("../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_Normal.png", GL_RGB, true),
-		sky.textureID,
 	};
 	ice.initialize(iceTextures);
 
 	// Boulders
 	Boulders boulders{};
-	boulders.initialize(terrainTextures[2], sky.textureID);
+	boulders.initialize(terrainTextures[2]);
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -228,8 +189,6 @@ int main() {
 
 	// Main loop
 	do {
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
 		double currentTime = glfwGetTime();
 		float deltaTime = float(currentTime - lastTime);
 		lastTime = currentTime;
@@ -245,30 +204,24 @@ int main() {
 		boulders.update(eye_center);
 
 		// Pass 1: depth from the sun
-		// Centre shadows on ground below camera
-		glm::vec3 shadowCentre(eye_center.x, terrainHeight(eye_center.x, eye_center.z), eye_center.z);
-		glm::mat4 lightVPs[SHADOW_CASCADES];
+		lighting.update(eye_center);
 		for (int i = 0; i < SHADOW_CASCADES; ++i) {
-			lightVPs[i] = sunLightMatrix(shadowCentre, SHADOW_HALF_SIZES[i], SHADOW_MAP_SIZES[i]);
-			glBindFramebuffer(GL_FRAMEBUFFER, depthFBOs[i]);
-			glViewport(0, 0, SHADOW_MAP_SIZES[i], SHADOW_MAP_SIZES[i]);
-			glClear(GL_DEPTH_BUFFER_BIT);
-			terrain.renderDepth(lightVPs[i]);
-			boulders.renderDepth(lightVPs[i]);
+			lighting.beginShadowMap(i);
+			terrain.renderDepth(lighting.lightMatrices[i]);
+			boulders.renderDepth(lighting.lightMatrices[i]);
 		}
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 		// Pass 2: scene from the camera, into the HDR texture
 		bloom.beginScene();
 
 		glm::mat4 skyVP = projectionMatrix * glm::mat4(glm::mat3(viewMatrix));
 		glDepthMask(GL_FALSE);
-		sky.render(skyVP, sunDirection);
+		sky.render(skyVP, lighting);
 		glDepthMask(GL_TRUE);
 
-		terrain.render(vp, sunDirection, sunIntensity, lightVPs, depthTextures, eye_center);
-		boulders.render(vp, sunDirection, sunIntensity, lightVPs, depthTextures, eye_center);
-		ice.render(vp, eye_center, sunDirection, sunIntensity, lightVPs, depthTextures, terrain);
+		terrain.render(vp, lighting);
+		boulders.render(vp, lighting);
+		ice.render(vp, lighting, terrain);
 
 		// Pass 3: ambient occlusion from the scene's depth
 		ssao.render(bloom.sceneDepthTexture, projectionMatrix);
@@ -307,10 +260,9 @@ int main() {
 	terrain.cleanup();
 	ice.cleanup();
 	boulders.cleanup();
-	glDeleteTextures(11, terrainTextures);	// sky deletes its own texture
-	glDeleteTextures(4, iceTextures);
-	glDeleteFramebuffers(SHADOW_CASCADES, depthFBOs);
-	glDeleteTextures(SHADOW_CASCADES, depthTextures);
+	lighting.cleanup();
+	glDeleteTextures(TERRAIN_TEXTURES, terrainTextures);
+	glDeleteTextures(ICE_TEXTURES, iceTextures);
 	bloom.cleanup();
 	ssao.cleanup();
 
@@ -320,7 +272,7 @@ int main() {
 	return 0;
 }
 
-// Update viewport when window is resized
+// Update sizes when window is resized
 static void framebuffer_size_callback(GLFWwindow *window, int width, int height) {
 	// Skip if minimised
 	if (width == 0 || height == 0)
@@ -328,7 +280,6 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 	windowWidth = width;
 	windowHeight = height;
-	glViewport(0, 0, width, height);
 	bloom.resize(width, height);
 	ssao.resize(width, height);
 }
@@ -349,25 +300,6 @@ static void toggleFullscreen() {
 		glfwSetWindowMonitor(window, NULL, windowedX, windowedY, windowedWidth, windowedHeight, 0);
 	}
 	fullscreen = !fullscreen;
-
-}
-
-// Sun's view and projection for shadow map
-static glm::mat4 sunLightMatrix(const glm::vec3 &centre, const float halfSize, const int mapSize) {
-	// Fixed direction so the view never rotates
-	const glm::mat4 lightView = glm::lookAt(sunDirection, glm::vec3(0.0f), up);
-
-	// Snap to texels to stop flickering
-	glm::vec3 c = glm::vec3(lightView * glm::vec4(centre, 1.0f));
-	const float texel = 2.0f * halfSize / mapSize;
-	c.x = std::floor(c.x / texel) * texel;
-	c.y = std::floor(c.y / texel) * texel;
-
-	const glm::mat4 lightProjection = glm::ortho(
-		c.x - halfSize, c.x + halfSize,
-		c.y - halfSize, c.y + halfSize,
-		-c.z - SHADOW_DEPTH, -c.z + SHADOW_DEPTH);
-	return lightProjection * lightView;
 }
 
 // Look around with mouse

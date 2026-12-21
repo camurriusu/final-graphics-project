@@ -2,11 +2,13 @@
 // Created by Riccardo Riggi on 15/10/2026.
 //
 
-#ifndef LAB2_SKYBOX_H
-#define LAB2_SKYBOX_H
+#ifndef SKYBOX_H
+#define SKYBOX_H
 
 #include <glad/gl.h>
 #include <glm/glm.hpp>
+
+#include "lighting.h"
 
 struct Skybox {
 	// OpenGL buffers
@@ -18,14 +20,12 @@ struct Skybox {
 
 	// Shader variable IDs
 	GLuint mvpMatrixID;
-	GLuint textureSamplerID;
-	GLuint sunDirectionID;
 	GLuint programID;
 
 	void initialize();
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection) const;
+	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void cleanup() const;
 };
 
 
-#endif //LAB2_SKYBOX_H
+#endif //SKYBOX_H

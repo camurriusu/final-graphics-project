@@ -174,7 +174,7 @@ void Skybox::initialize() {
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(index_buffer_data), index_buffer_data, GL_STATIC_DRAW);
 
 	// Create and compile our GLSL program from the shaders
-	programID = LoadShadersFromFile("../project/shader/sky.vert", "../project/shader/sky.frag");
+	programID = LoadShadersFromFile("../project/shader/sky.vert", "../project/shader/sky.frag", "../project/shader/common.frag");
 	if (programID == 0)
 	{
 		std::cerr << "Failed to load shaders." << std::endl;
@@ -182,15 +182,9 @@ void Skybox::initialize() {
 
 	// Get a handle for our "MVP" uniform
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
-
-	// Get a handle to texture sampler
-	// -------------------------------------
-	textureSamplerID = glGetUniformLocation(programID, "textureSampler");
-	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
-	// -------------------------------------
 }
 
-void Skybox::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection) const {
+void Skybox::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
 	glBindVertexArray(vertexArrayID);
 
 	glUseProgram(programID);
@@ -201,20 +195,15 @@ void Skybox::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBufferID);
 
-	glm::mat4 mvp = cameraMatrix;
-	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
-	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
+	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 
-	// Enable UV buffer and texture sampler
-	// ------------------------------------------
+	// Also binds the sky texture
+	lighting.setUniforms(programID);
+
+	// Enable UV buffer
 	glEnableVertexAttribArray(1);
 	glBindBuffer(GL_ARRAY_BUFFER, uvBufferID);
 	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, 0);
-
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, textureID);
-	glUniform1i(textureSamplerID, 0);
-	// ------------------------------------------
 
 	// Draw the skybox
 	glDrawElements(
@@ -226,7 +215,6 @@ void Skybox::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection
 
 	glDisableVertexAttribArray(0);
 	glDisableVertexAttribArray(1);
-	glDisableVertexAttribArray(2);
 }
 
 void Skybox::cleanup() const {

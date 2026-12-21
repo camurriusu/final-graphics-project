@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <iostream>
 #include <random>
 
@@ -113,9 +112,8 @@ void BoulderModel::cleanup() const {
 	glDeleteTextures(1, &normalMapID);
 }
 
-void Boulders::initialize(const GLuint snowTexture, const GLuint skyTexture) {
+void Boulders::initialize(const GLuint snowTexture) {
 	snowTextureID = snowTexture;
-	skyTextureID = skyTexture;
 
 	models[0].initialize("../project/model/boulders/dec_boulder_01_2k/dec_boulder01_2k.gltf");
 	models[1].initialize("../project/model/boulders/dec_namaqualand_boulder_03_2k/dec_namaqualand_boulder_03_2k.gltf");
@@ -123,27 +121,20 @@ void Boulders::initialize(const GLuint snowTexture, const GLuint skyTexture) {
 	models[3].initialize("../project/model/boulders/dec_rock_07_2k/dec_rock_07_2k.gltf");
 	models[4].initialize("../project/model/boulders/dec_rock_09_2k/dec_rock_09_2k.gltf");
 
-	programID = LoadShadersFromFile("../project/shader/boulder.vert", "../project/shader/boulder.frag");
+	programID = LoadShadersFromFile("../project/shader/boulder.vert", "../project/shader/boulder.frag", "../project/shader/common.frag");
 	if (programID == 0) std::cerr << "Failed to load shaders." << std::endl;
-
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelMatrixID = glGetUniformLocation(programID, "modelMatrix");
-	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
-	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
-	textureSamplerID = glGetUniformLocation(programID, "textureSampler");
-	normalSamplerID = glGetUniformLocation(programID, "normalMap");
-	snowSamplerID = glGetUniformLocation(programID, "snowTexture");
-	skySamplerID = glGetUniformLocation(programID, "skyTexture");
-	cameraPositionID = glGetUniformLocation(programID, "cameraPosition");
-	fogDistanceID = glGetUniformLocation(programID, "fogDistance");
-	fogFadeID = glGetUniformLocation(programID, "fogFade");
-	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrices");
-	shadowMapIDs[0] = glGetUniformLocation(programID, "shadowMaps[0]");
-	shadowMapIDs[1] = glGetUniformLocation(programID, "shadowMaps[1]");
 
 	depthProgramID = LoadShadersFromFile("../project/shader/depth.vert", "../project/shader/depth.frag");
 	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
 	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
+
+	// Texture units never change, so set them once
+	glUseProgram(programID);
+	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
+	glUniform1i(glGetUniformLocation(programID, "normalMap"), 1);
+	glUniform1i(glGetUniformLocation(programID, "snowTexture"), 2);
 }
 
 // Place groups of boulders in a chunk
@@ -231,31 +222,13 @@ void Boulders::renderDepth(const glm::mat4 &lightMatrix) const {
 	glBindVertexArray(0);
 }
 
-void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const glm::vec3 &cameraPosition) const {
+void Boulders::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
 	glUseProgram(programID);
 
-	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
-	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
-	glUniform1i(textureSamplerID, 0);
-	glUniform1i(normalSamplerID, 1);
+	lighting.setUniforms(programID);
 
 	glActiveTexture(GL_TEXTURE2);
 	glBindTexture(GL_TEXTURE_2D, snowTextureID);
-	glUniform1i(snowSamplerID, 2);
-
-	glUniformMatrix4fv(lightMatrixID, SHADOW_CASCADES, GL_FALSE, &lightMatrices[0][0][0]);
-	for (int i = 0; i < SHADOW_CASCADES; ++i) {
-		glActiveTexture(GL_TEXTURE5 + i);
-		glBindTexture(GL_TEXTURE_2D, shadowMaps[i]);
-		glUniform1i(shadowMapIDs[i], 5 + i);
-	}
-
-	glActiveTexture(GL_TEXTURE4);
-	glBindTexture(GL_TEXTURE_2D, skyTextureID);
-	glUniform1i(skySamplerID, 4);
-	glUniform3fv(cameraPositionID, 1, &cameraPosition[0]);
-	glUniform1f(fogDistanceID, VIEW_DISTANCE);
-	glUniform1f(fogFadeID, FOG_FADE);
 
 	for (int i = 0; i < BOULDER_MODELS; ++i) {
 		glActiveTexture(GL_TEXTURE0);

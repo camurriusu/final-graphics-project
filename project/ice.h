@@ -4,32 +4,26 @@
 #include <glad/gl.h>
 #include <glm/glm.hpp>
 
+#include "lighting.h"
 #include "terrain.h"
 
 constexpr float ICE_HEIGHT = 10.0f;
+constexpr int ICE_TEXTURES = 4;
 
 struct Ice {
 	GLuint vertexArrayID;
 	GLuint vertexBufferID;
 	GLuint indexBufferID;
 
-	// Colour, normal map and sky
-	GLuint textureIDs[5];
+	// Colours and normal maps
+	GLuint textureIDs[ICE_TEXTURES];
 
 	GLuint mvpMatrixID;
 	GLuint modelOffsetID;
-	GLuint cameraPositionID;
-	GLuint sunDirectionID;
-	GLuint sunIntensityID;
-	GLuint samplerIDs[5];
 	GLuint programID;
-	GLuint lightMatrixID;
-	GLuint shadowMapIDs[SHADOW_CASCADES];
-	GLuint fogDistanceID;
-	GLuint fogFadeID;
 
-	void initialize(const GLuint textures[5]);
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const Terrain &terrain) const;
+	void initialize(const GLuint textures[ICE_TEXTURES]);
+	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const;
 	void cleanup() const;
 };
 

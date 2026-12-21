@@ -8,12 +8,12 @@ uniform sampler2D ssaoTexture;
 uniform sampler2D depthTexture;
 uniform mat4 inverseProjection;
 
-// Neighbours further than this from the surface's expected value, relative to it, are on another surface
+// Neighbours with a bigger relative difference are on another surface
 const float DEPTH_TOLERANCE = 0.1;
 
-// 1 / distance from the camera, rebuilt from depth; it changes in a straight line across the screen for any flat surface
+// 1 / distance from the camera, changes linearly across the screen on flat surfaces
 float inverseDepth(vec2 coord) {
-	// Read an exact depth pixel, a quarter pixel off the border between two, so rounding cannot pick either
+	// Exact depth pixel, the offset keeps rounding off the border between two pixels
 	ivec2 pixel = ivec2(coord * vec2(textureSize(depthTexture, 0)) + 0.25);
 	float depth = texelFetch(depthTexture, pixel, 0).r;
 	vec4 position = inverseProjection * vec4(coord * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
@@ -22,8 +22,7 @@ float inverseDepth(vec2 coord) {
 
 void main()
 {
-	// Average 4 x 4 pixels, which covers each angle of the 4 x 4 pattern exactly once,
-	// but only those on the same surface, so occlusion does not leak across edges
+	// Average the 4 x 4 pattern, but only pixels on the same surface
 	vec2 texel = 1.0 / vec2(textureSize(ssaoTexture, 0));
 	float centre = inverseDepth(uv);
 

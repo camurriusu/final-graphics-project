@@ -3,6 +3,8 @@
 
 #include <glad/gl.h>
 
+GLuint CreateColorTexture(int w, int h);
+
 struct Bloom {
 	// Scene drawn here first, in HDR
 	GLuint sceneFBO;
@@ -22,9 +24,7 @@ struct Bloom {
 	GLuint brightProgramID;
 	GLuint blurProgramID;
 	GLuint finalProgramID;
-	GLuint thresholdID;
 	GLuint directionID;
-	GLuint strengthID;
 
 	void initialize(int screenWidth, int screenHeight);
 	void resize(int screenWidth, int screenHeight);
