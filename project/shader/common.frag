@@ -71,6 +71,8 @@ vec3 horizonFogColor(vec2 direction) {
 vec3 applyFog(vec3 v, vec3 position) {
 	vec3 toPoint = position - cameraPosition;
 	float fogAmount = clamp((length(toPoint) - fogDistance) / fogFade, 0.0, 1.0);
+	if (fogAmount == 0.0)
+		return v;
 	return mix(v, horizonFogColor(toPoint.xz), fogAmount);
 }
 
@@ -83,7 +85,7 @@ float shadowTest(sampler2D shadowMap, vec3 proj, float bias) {
 // 0 in shadow, 1 in sunlight
 float shadowAmount(vec3 position, vec3 normal) {
 	// Bias grows where sunlight grazes the surface, by the tangent of the angle
-	float cosTheta = max(dot(normal, normalize(sunDirection)), 0.05);
+	float cosTheta = max(dot(normal, sunDirection), 0.05);
 	float slope = clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
 
 	// Near map where it covers the point, otherwise far map
@@ -93,6 +95,12 @@ float shadowAmount(vec3 position, vec3 normal) {
 
 	vec3 farProj = (lightSpaceMatrices[1] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
 	return shadowTest(shadowMaps[1], farProj, FAR_SHADOW_BIAS * slope);
+}
+
+// Matte surface lit by the sun and the sky
+vec3 diffuseLight(vec3 color, vec3 n, float shadow) {
+	float cosineRule = max(dot(n, sunDirection), 0.0);
+	return color * (ambient + shadow * cosineRule * sunIntensity / PI);
 }
 
 // Random number from 0 to 1 for each tile

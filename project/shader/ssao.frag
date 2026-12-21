@@ -1,53 +1,47 @@
-#version 330 core
-
 in vec2 uv;
 
-out vec3 finalColor;
+out float finalOcclusion;
 
-uniform sampler2D depthTexture;
-uniform mat4 projection;
-uniform mat4 inverseProjection;
-uniform vec3 samples[16];
+// Same as in ssao.cpp
+const int SAMPLES = 16;
+uniform vec3 samples[SAMPLES];
 
 // Size of the half sphere in world units
 const float RADIUS = 5.0;
+
 // Ignore depth errors and small creases, growing with distance
 const float BIAS = 0.05;
 const float BIAS_PER_UNIT = 0.003;
 
 // How dark fully hidden areas get
-const float STRENGTH = 3.5;
+const float STRENGTH = 4.5;
 
 // No occlusion beyond this distance, where it would only be noise
 const float FADE_START = 150.0;
 const float FADE_END = 250.0;
 
-// Exact depth pixel, the offset keeps rounding off the border between two pixels
-float readDepth(vec2 coord) {
-	return texelFetch(depthTexture, ivec2(coord * vec2(textureSize(depthTexture, 0)) + 0.25), 0).r;
-}
-
 // Position seen from the camera, rebuilt from depth
 vec3 viewPosition(vec2 coord) {
-	vec4 position = inverseProjection * vec4(vec3(coord, readDepth(coord)) * 2.0 - 1.0, 1.0);
-	return position.xyz / position.w;
+	float distance = viewDistance(coord);
+	vec2 screen = coord * 2.0 - 1.0;
+	return vec3(screen * distance / vec2(projection[0][0], projection[1][1]), -distance);
 }
 
 // Angle from a repeating 4 x 4 pattern, cancelled by the 4 x 4 blur
-float patternAngle(vec2 pixel) {
-	int index = (int(pixel.x) % 4) * 4 + int(pixel.y) % 4;
+float patternAngle(ivec2 pixel) {
+	int index = (pixel.x % 4) * 4 + pixel.y % 4;
 	return float(index) / 16.0 * 6.2831853;
 }
 
-void main()
-{
-	// Sky has nothing to hide it
-	if (readDepth(uv) >= 1.0) {
-		finalColor = vec3(1.0);
+void main() {
+	vec3 position = viewPosition(uv);
+
+	// Also skips the sky
+	float fade = smoothstep(FADE_START, FADE_END, -position.z);
+	if (fade == 1.0) {
+		finalOcclusion = 1.0;
 		return;
 	}
-
-	vec3 position = viewPosition(uv);
 
 	// Normal from the closer neighbour on each side, so edges stay on their own surface
 	vec2 texel = 1.0 / vec2(textureSize(depthTexture, 0));
@@ -60,29 +54,27 @@ void main()
 	vec3 normal = normalize(cross(dx, dy));
 
 	// Turn the half sphere along the normal, with a different spin per pixel
-	float angle = patternAngle(gl_FragCoord.xy);
-	vec3 randomDirection = vec3(cos(angle), sin(angle), 0.0);
-	vec3 tangent = normalize(randomDirection - normal * dot(randomDirection, normal));
-	vec3 bitangent = cross(normal, tangent);
-	mat3 rotation = mat3(tangent, bitangent, normal);
+	float angle = patternAngle(ivec2(gl_FragCoord.xy));
+	vec3 spin = vec3(cos(angle), sin(angle), 0.0);
+	vec3 tangent = normalize(spin - normal * dot(spin, normal));
+	mat3 rotation = mat3(tangent, cross(normal, tangent), normal);
 
 	float bias = BIAS + BIAS_PER_UNIT * -position.z;
 	float occlusion = 0.0;
-	for (int i = 0; i < 16; ++i) {
-		// Point near the surface
-		vec3 samplePosition = position + rotation * samples[i] * RADIUS;
+	for (int i = 0; i < SAMPLES; ++i) {
+		// Point near the surface, and where it is on screen
+		vec3 point = position + rotation * samples[i] * RADIUS;
+		vec4 clip = projection * vec4(point, 1.0);
+		float surface = viewDistance(clip.xy / clip.w * 0.5 + 0.5);
 
-		// Where it is on screen, and how far away the surface there is
-		vec4 clip = projection * vec4(samplePosition, 1.0);
-		vec2 sampleUV = clip.xy / clip.w * 0.5 + 0.5;
-		float surfaceDepth = viewPosition(sampleUV).z;
-
-		// Hidden if the surface there is in front of the point, ignoring things far in front
-		float nearby = smoothstep(0.0, 1.0, RADIUS / abs(position.z - surfaceDepth));
-		occlusion += (surfaceDepth >= samplePosition.z + bias ? 1.0 : 0.0) * nearby;
+		// Hidden if the surface there is in front of the point
+		if (surface < -point.z - bias) {
+			// Count less if it is far in front, since it is another object
+			float gap = -position.z - surface;
+			occlusion += clamp(2.0 - gap / RADIUS, 0.0, 1.0);
+		}
 	}
 
-	float ao = pow(1.0 - occlusion / 16.0, STRENGTH);
-	ao = mix(ao, 1.0, smoothstep(FADE_START, FADE_END, -position.z));
-	finalColor = vec3(ao);
+	float light = pow(1.0 - occlusion / float(SAMPLES), STRENGTH);
+	finalOcclusion = mix(light, 1.0, fade);
 }

@@ -1,7 +1,7 @@
 #include "boulder.h"
 #include "terrain.h"
-#include "ice.h"
 #include <render/shader.h>
+#include <render/texture.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
@@ -28,20 +28,7 @@ static constexpr float MAX_SLOPE = 0.5f;
 
 static GLuint LoadModelTexture(const tinygltf::Model &model, const int textureIndex, const GLint format) {
 	const tinygltf::Image &image = model.images[model.textures[textureIndex].source];
-
-	GLuint texture;
-	glGenTextures(1, &texture);
-	glBindTexture(GL_TEXTURE_2D, texture);
-
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-	glTexImage2D(GL_TEXTURE_2D, 0, format, image.width, image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image.image.data());
-	glGenerateMipmap(GL_TEXTURE_2D);
-
-	return texture;
+	return CreateTextureTileBox(image.image.data(), image.width, image.height, format, GL_RGBA);
 }
 
 void BoulderModel::initialize(const char *filename) {
@@ -140,7 +127,7 @@ void Boulders::initialize(const GLuint snowTexture) {
 // Place groups of boulders in a chunk
 static std::vector<Boulder> placeBoulders(const int chunkX, const int chunkZ, const BoulderModel models[BOULDER_MODELS]) {
 	// Same seed gives same boulders when camera returns
-	std::mt19937 gen(chunkX * 73856093 ^ chunkZ * 19349663);
+	std::mt19937 gen(unsigned(chunkX) * 73856093u ^ unsigned(chunkZ) * 19349663u);
 	std::uniform_real_distribution<float> random(0.0f, 1.0f);
 
 	std::vector<Boulder> boulders;
@@ -153,7 +140,9 @@ static std::vector<Boulder> placeBoulders(const int chunkX, const int chunkZ, co
 		for (int j = 0; j < size; ++j) {
 			const float x = groupX + (random(gen) * 2.0f - 1.0f) * GROUP_RADIUS;
 			const float z = groupZ + (random(gen) * 2.0f - 1.0f) * GROUP_RADIUS;
-			const int model = int(random(gen) * BOULDER_MODELS);
+
+			// Rounding can give exactly 1, so stay inside the array
+			const int model = std::min(int(random(gen) * BOULDER_MODELS), BOULDER_MODELS - 1);
 
 			// Square to make small boulders more common
 			const float r = random(gen);
@@ -175,7 +164,7 @@ static std::vector<Boulder> placeBoulders(const int chunkX, const int chunkZ, co
 			glm::mat4 modelMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(x, ground - length * 0.05f, z));
 			modelMatrix = glm::rotate(modelMatrix, angle, glm::vec3(0.0f, 1.0f, 0.0f));
 			modelMatrix = glm::scale(modelMatrix, glm::vec3(length / models[model].length));
-			boulders.push_back({model, modelMatrix});
+			boulders.push_back({model, length, modelMatrix});
 		}
 	}
 	return boulders;
@@ -189,7 +178,7 @@ void Boulders::update(const glm::vec3 &cameraPosition) {
 
 	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
 		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
-			std::pair<int, int> key(x, z);
+			const std::pair<int, int> key(x, z);
 			if (chunkDistance(x, z, cameraPosition) < FOG_END && chunks.count(key) == 0)
 				chunks[key] = placeBoulders(x, z, models);
 		}
@@ -203,20 +192,25 @@ void Boulders::update(const glm::vec3 &cameraPosition) {
 	}
 }
 
+// Whether a boulder is inside the view of a camera or light matrix
+static bool isBoulderVisible(const glm::mat4 &matrix, const Boulder &boulder) {
+	const glm::vec3 position(boulder.modelMatrix[3]);
+	return isBoxVisible(matrix, position - boulder.length, position + boulder.length);
+}
+
 void Boulders::renderDepth(const glm::mat4 &lightMatrix) const {
 	glUseProgram(depthProgramID);
 
-	for (int i = 0; i < BOULDER_MODELS; ++i) {
-		glBindVertexArray(models[i].vertexArrayID);
-		for (const auto &chunk : chunks) {
-			for (const Boulder &boulder : chunk.second) {
-				if (boulder.model != i)
-					continue;
+	for (const auto &chunk : chunks) {
+		for (const Boulder &boulder : chunk.second) {
+			if (!isBoulderVisible(lightMatrix, boulder))
+				continue;
 
-				glm::mat4 mvp = lightMatrix * boulder.modelMatrix;
-				glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
-				glDrawElements(GL_TRIANGLES, models[i].indexCount, models[i].indexType, (void*)0);
-			}
+			const BoulderModel &model = models[boulder.model];
+			const glm::mat4 mvp = lightMatrix * boulder.modelMatrix;
+			glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
+			glBindVertexArray(model.vertexArrayID);
+			glDrawElements(GL_TRIANGLES, model.indexCount, model.indexType, (void*)0);
 		}
 	}
 	glBindVertexArray(0);
@@ -227,26 +221,20 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) c
 
 	lighting.setUniforms(programID);
 
-	glActiveTexture(GL_TEXTURE2);
-	glBindTexture(GL_TEXTURE_2D, snowTextureID);
+	for (const auto &chunk : chunks) {
+		for (const Boulder &boulder : chunk.second) {
+			if (!isBoulderVisible(cameraMatrix, boulder))
+				continue;
 
-	for (int i = 0; i < BOULDER_MODELS; ++i) {
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D, models[i].textureID);
-		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(GL_TEXTURE_2D, models[i].normalMapID);
-		glBindVertexArray(models[i].vertexArrayID);
+			const BoulderModel &model = models[boulder.model];
+			const GLuint textures[3] = {model.textureID, model.normalMapID, snowTextureID};
+			BindTextures(textures, 3);
 
-		for (const auto &chunk : chunks) {
-			for (const Boulder &boulder : chunk.second) {
-				if (boulder.model != i)
-					continue;
-
-				glm::mat4 mvp = cameraMatrix * boulder.modelMatrix;
-				glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
-				glUniformMatrix4fv(modelMatrixID, 1, GL_FALSE, &boulder.modelMatrix[0][0]);
-				glDrawElements(GL_TRIANGLES, models[i].indexCount, models[i].indexType, (void*)0);
-			}
+			const glm::mat4 mvp = cameraMatrix * boulder.modelMatrix;
+			glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
+			glUniformMatrix4fv(modelMatrixID, 1, GL_FALSE, &boulder.modelMatrix[0][0]);
+			glBindVertexArray(model.vertexArrayID);
+			glDrawElements(GL_TRIANGLES, model.indexCount, model.indexType, (void*)0);
 		}
 	}
 	glBindVertexArray(0);

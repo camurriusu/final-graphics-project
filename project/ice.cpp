@@ -1,10 +1,17 @@
 #include "ice.h"
-#include "terrain.h"
 #include <render/shader.h>
+#include <render/texture.h>
 
 #include <iostream>
 
-void Ice::initialize(const GLuint textures[ICE_TEXTURES]) {
+static const TextureFile TEXTURE_FILES[ICE_TEXTURES] = {
+	{"iceTexture", "../project/textures/ground_0031_2k_8WrVeG/ground_0031_color_2k.jpg", GL_SRGB},
+	{"frostTexture", "../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_BaseColor.png", GL_SRGB},
+	{"iceNormalMap", "../project/textures/ground_0031_2k_8WrVeG/ground_0031_normal_opengl_2k.png", GL_RGB},
+	{"frostNormalMap", "../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_Normal.png", GL_RGB, true},
+};
+
+void Ice::initialize() {
 	// One square the size of a terrain chunk
 	constexpr GLfloat vertex_buffer_data[12] = {
 		0.0f, 0.0f, CHUNK_SIZE,
@@ -37,13 +44,7 @@ void Ice::initialize(const GLuint textures[ICE_TEXTURES]) {
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelOffsetID = glGetUniformLocation(programID, "modelOffset");
 
-	// Texture units never change, so set them once
-	glUseProgram(programID);
-	const char *samplerNames[ICE_TEXTURES] = {"iceTexture", "frostTexture", "iceNormalMap", "frostNormalMap"};
-	for (int i = 0; i < ICE_TEXTURES; ++i) {
-		glUniform1i(glGetUniformLocation(programID, samplerNames[i]), i);
-		textureIDs[i] = textures[i];
-	}
+	LoadTextures(programID, TEXTURE_FILES, ICE_TEXTURES, textureIDs);
 }
 
 void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const {
@@ -51,16 +52,12 @@ void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const 
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	lighting.setUniforms(programID);
-
-	for (int i = 0; i < ICE_TEXTURES; ++i) {
-		glActiveTexture(GL_TEXTURE0 + i);
-		glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
-	}
+	BindTextures(textureIDs, ICE_TEXTURES);
 
 	// Draw ice under every loaded terrain chunk, so it never goes past the terrain
 	glBindVertexArray(vertexArrayID);
 	for (const auto &chunk : terrain.chunks) {
-		if (!chunk.second.hasIce)
+		if (chunk.second.lowest.y >= ICE_HEIGHT)
 			continue;
 
 		const glm::vec3 modelOffset(chunk.first.first * CHUNK_SIZE, ICE_HEIGHT, chunk.first.second * CHUNK_SIZE);
@@ -74,5 +71,6 @@ void Ice::cleanup() const {
 	glDeleteBuffers(1, &vertexBufferID);
 	glDeleteBuffers(1, &indexBufferID);
 	glDeleteVertexArrays(1, &vertexArrayID);
+	glDeleteTextures(ICE_TEXTURES, textureIDs);
 	glDeleteProgram(programID);
 }

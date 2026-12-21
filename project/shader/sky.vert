@@ -12,12 +12,12 @@ out vec3 direction;
 uniform mat4 MVP;
 
 void main() {
-    // Transform vertex
-    gl_Position =  MVP * vec4(vertexPosition, 1);
+	// Transform vertex
+	gl_Position = MVP * vec4(vertexPosition, 1);
 
-    // Pass UV to the fragment shader
-    uv = vertexUV;
+	// Pass UV to the fragment shader
+	uv = vertexUV;
 
-    // Direction from camera, for below the horizon
-    direction = vertexPosition;
+	// Direction from camera, for below the horizon
+	direction = vertexPosition;
 }

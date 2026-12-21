@@ -14,13 +14,13 @@ uniform mat4 MVP;
 uniform mat4 modelMatrix;
 
 void main() {
-    // Transform vertex
-    gl_Position = MVP * vec4(vertexPosition, 1);
+	// Transform vertex
+	gl_Position = MVP * vec4(vertexPosition, 1);
 
-    // Pass UV to the fragment shader
-    uv = vertexUV;
+	// Pass UV to the fragment shader
+	uv = vertexUV;
 
-    // World-space geometry
-    worldPosition = (modelMatrix * vec4(vertexPosition, 1)).xyz;
-    worldNormal = mat3(modelMatrix) * vertexNormal;
+	// World-space geometry
+	worldPosition = (modelMatrix * vec4(vertexPosition, 1)).xyz;
+	worldNormal = mat3(modelMatrix) * vertexNormal;
 }

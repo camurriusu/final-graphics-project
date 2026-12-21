@@ -1,94 +1,85 @@
 #include "ssao.h"
-#include "bloom.h"
 #include <render/shader.h>
+#include <render/texture.h>
 
+#include <cmath>
 #include <iostream>
-#include <random>
 
+// Same as in ssao.frag
 static constexpr int SSAO_SAMPLES = 16;
 
-void Ssao::initialize(const int screenWidth, const int screenHeight) {
-	glGenVertexArrays(1, &vertexArrayID);
+void Ssao::initialize() {
+	glGenFramebuffers(1, &FBO);
+	glGenFramebuffers(1, &blurredFBO);
 
-	ssaoProgramID = LoadShadersFromFile("../project/shader/quad.vert", "../project/shader/ssao.frag");
-	blurProgramID = LoadShadersFromFile("../project/shader/quad.vert", "../project/shader/ssaoblur.frag");
-	if (ssaoProgramID == 0 || blurProgramID == 0)
+	programID = LoadShadersFromFile("../project/shader/quad.vert", "../project/shader/ssao.frag", "../project/shader/viewdistance.frag");
+	blurProgramID = LoadShadersFromFile("../project/shader/quad.vert", "../project/shader/ssaoblur.frag", "../project/shader/viewdistance.frag");
+	if (programID == 0 || blurProgramID == 0)
 		std::cerr << "Failed to load SSAO shaders." << std::endl;
 
-	projectionID = glGetUniformLocation(ssaoProgramID, "projection");
-	inverseProjectionID = glGetUniformLocation(ssaoProgramID, "inverseProjection");
-	blurInverseProjectionID = glGetUniformLocation(blurProgramID, "inverseProjection");
+	projectionID = glGetUniformLocation(programID, "projection");
+	blurProjectionID = glGetUniformLocation(blurProgramID, "projection");
 
-	// Random points in a half sphere, more of them close to the centre
+	// Points in a half sphere, on a spiral that moves outwards
 	glm::vec3 samples[SSAO_SAMPLES];
-	std::mt19937 gen(1);
-	std::uniform_real_distribution<float> random(0.0f, 1.0f);
 	for (int i = 0; i < SSAO_SAMPLES; ++i) {
-		// Keep away from the surface, so tiny creases don't count
-		glm::vec3 sample(random(gen) * 2.0f - 1.0f, random(gen) * 2.0f - 1.0f, 0.15f + 0.85f * random(gen));
-		sample = glm::normalize(sample) * random(gen);
-		float scale = float(i) / SSAO_SAMPLES;
-		samples[i] = sample * (0.1f + 0.9f * scale * scale);
+		const float step = (i + 0.5f) / SSAO_SAMPLES;
+
+		// Golden angle, so points never line up
+		const float angle = i * 2.4f;
+
+		// Go through all heights 5 times, but keep away from the surface so tiny creases don't count
+		const float height = 0.15f + 0.8f * glm::fract(step * 5.0f);
+		const float width = std::sqrt(1.0f - height * height);
+
+		// Squared to have more points close to the centre
+		samples[i] = glm::vec3(width * cos(angle), width * sin(angle), height) * step * step;
 	}
 
-	glUseProgram(ssaoProgramID);
-	glUniform3fv(glGetUniformLocation(ssaoProgramID, "samples"), SSAO_SAMPLES, &samples[0][0]);
+	// These never change, so set them once
+	glUseProgram(programID);
+	glUniform3fv(glGetUniformLocation(programID, "samples"), SSAO_SAMPLES, &samples[0][0]);
+	glUniform1i(glGetUniformLocation(programID, "depthTexture"), 0);
 	glUseProgram(blurProgramID);
-	glUniform1i(glGetUniformLocation(blurProgramID, "ssaoTexture"), 0);
-	glUniform1i(glGetUniformLocation(blurProgramID, "depthTexture"), 1);
-
-	glGenFramebuffers(2, FBOs);
-	textures[0] = textures[1] = 0;
-	resize(screenWidth, screenHeight);
+	glUniform1i(glGetUniformLocation(blurProgramID, "depthTexture"), 0);
+	glUniform1i(glGetUniformLocation(blurProgramID, "ssaoTexture"), 1);
 }
 
-// Make textures match the window size
-void Ssao::resize(const int screenWidth, const int screenHeight) {
-	width = screenWidth / 2;
-	height = screenHeight / 2;
-	glDeleteTextures(2, textures);
-	for (int i = 0; i < 2; ++i) {
-		textures[i] = CreateColorTexture(width, height);
-		glBindFramebuffer(GL_FRAMEBUFFER, FBOs[i]);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
-	}
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+void Ssao::resize(const int width, const int height) {
+	glDeleteTextures(1, &texture);
+	glDeleteTextures(1, &blurredTexture);
+
+	texture = CreateScreenTexture(width, height, GL_R8);
+	glBindFramebuffer(GL_FRAMEBUFFER, FBO);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+
+	blurredTexture = CreateScreenTexture(width, height, GL_R8);
+	glBindFramebuffer(GL_FRAMEBUFFER, blurredFBO);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, blurredTexture, 0);
 }
 
-// Work out occlusion from the scene's depth, then blur it, result in textures[1]
+// Work out occlusion, then blur it, called by PostProcess
 void Ssao::render(const GLuint depthTexture, const glm::mat4 &projectionMatrix) const {
-	glDisable(GL_DEPTH_TEST);
-	glBindVertexArray(vertexArrayID);
-	glViewport(0, 0, width, height);
-	glActiveTexture(GL_TEXTURE0);
+	const GLuint textures[2] = {depthTexture, texture};
+	BindTextures(textures, 1);
 
-	glBindFramebuffer(GL_FRAMEBUFFER, FBOs[0]);
-	glUseProgram(ssaoProgramID);
-	const glm::mat4 inverseProjection = glm::inverse(projectionMatrix);
+	glBindFramebuffer(GL_FRAMEBUFFER, FBO);
+	glUseProgram(programID);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projectionMatrix[0][0]);
-	glUniformMatrix4fv(inverseProjectionID, 1, GL_FALSE, &inverseProjection[0][0]);
-	glBindTexture(GL_TEXTURE_2D, depthTexture);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
-	// Blur 4 x 4 to remove the pattern, keeping edges, result in textures[1]
+	BindTextures(textures, 2);
+	glBindFramebuffer(GL_FRAMEBUFFER, blurredFBO);
 	glUseProgram(blurProgramID);
-	glBindFramebuffer(GL_FRAMEBUFFER, FBOs[1]);
-	glUniformMatrix4fv(blurInverseProjectionID, 1, GL_FALSE, &inverseProjection[0][0]);
-	glBindTexture(GL_TEXTURE_2D, textures[0]);
-	glActiveTexture(GL_TEXTURE1);
-	glBindTexture(GL_TEXTURE_2D, depthTexture);
+	glUniformMatrix4fv(blurProjectionID, 1, GL_FALSE, &projectionMatrix[0][0]);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
-	glActiveTexture(GL_TEXTURE0);
-
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-	glBindVertexArray(0);
-	glEnable(GL_DEPTH_TEST);
 }
 
 void Ssao::cleanup() const {
-	glDeleteFramebuffers(2, FBOs);
-	glDeleteTextures(2, textures);
-	glDeleteVertexArrays(1, &vertexArrayID);
-	glDeleteProgram(ssaoProgramID);
+	glDeleteFramebuffers(1, &FBO);
+	glDeleteFramebuffers(1, &blurredFBO);
+	glDeleteTextures(1, &texture);
+	glDeleteTextures(1, &blurredTexture);
+	glDeleteProgram(programID);
 	glDeleteProgram(blurProgramID);
 }

@@ -1,14 +1,14 @@
 #include "shader.h"
 
-#include <string> 
-#include <iostream> 
+#include <cstdio>
+#include <string>
+#include <iostream>
 #include <fstream>
-#include <sstream> 
+#include <sstream>
 #include <vector>
 
 // Read a shader file into a string, empty if not found
-static std::string ReadShaderFile(const char *path)
-{
+static std::string ReadShaderFile(const char *path) {
 	std::ifstream stream(path, std::ios::in);
 	if (!stream.is_open())
 		printf("Shader not found %s.\n", path);
@@ -18,8 +18,7 @@ static std::string ReadShaderFile(const char *path)
 	return sstr.str();
 }
 
-GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_file_path, const char *common_file_path)
-{
+GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_file_path, const char *common_file_path) {
 	std::string VertexShaderCode = ReadShaderFile(vertex_file_path);
 	std::string FragmentShaderCode = ReadShaderFile(fragment_file_path);
 
@@ -31,8 +30,7 @@ GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_fi
 	return LoadShadersFromString(VertexShaderCode, FragmentShaderCode);
 }
 
-GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentShaderCode)
-{
+GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentShaderCode) {
 	// Create the shaders
 	GLuint VertexShaderID = glCreateShader(GL_VERTEX_SHADER);
 	GLuint FragmentShaderID = glCreateShader(GL_FRAGMENT_SHADER);
@@ -70,8 +68,7 @@ GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentS
 	if (!Result) {
 		printf("Error compiling fragment shader\n");
 		glGetShaderiv(FragmentShaderID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-		if (InfoLogLength > 0)
-		{
+		if (InfoLogLength > 0) {
 			std::vector<char> FragmentShaderErrorMessage(InfoLogLength + 1);
 			glGetShaderInfoLog(FragmentShaderID, InfoLogLength, NULL, &FragmentShaderErrorMessage[0]);
 			printf("%s\n", &FragmentShaderErrorMessage[0]);
@@ -91,8 +88,7 @@ GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentS
 	if (!Result) {
 		printf("Error linking program\n");
 		glGetProgramiv(ProgramID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-		if (InfoLogLength > 0)
-		{
+		if (InfoLogLength > 0) {
 			std::vector<char> ProgramErrorMessage(InfoLogLength + 1);
 			glGetProgramInfoLog(ProgramID, InfoLogLength, NULL, &ProgramErrorMessage[0]);
 			printf("%s\n", &ProgramErrorMessage[0]);

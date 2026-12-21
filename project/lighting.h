@@ -18,10 +18,10 @@ struct Lighting {
 	GLuint depthFBOs[SHADOW_CASCADES];
 	GLuint depthTextures[SHADOW_CASCADES];
 	glm::mat4 lightMatrices[SHADOW_CASCADES];
+	glm::vec3 shadowCentres[SHADOW_CASCADES];
 
 	void initialize(GLuint skyTexture);
-	void update(const glm::vec3 &cameraPosition);
-	void beginShadowMap(int cascade) const;
+	bool beginShadowMap(int cascade);
 	void setUniforms(GLuint programID) const;
 	void cleanup() const;
 };

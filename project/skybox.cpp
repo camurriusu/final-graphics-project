@@ -123,6 +123,8 @@ void Skybox::initialize() {
 	glGenBuffers(1, &vertexBufferID);
 	glBindBuffer(GL_ARRAY_BUFFER, vertexBufferID);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(vertex_buffer_data), vertex_buffer_data, GL_STATIC_DRAW);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, 0);
 
 	// Load a texture (before the UVs, which need its size)
 	// --------------------
@@ -166,17 +168,19 @@ void Skybox::initialize() {
 	glGenBuffers(1, &uvBufferID);
 	glBindBuffer(GL_ARRAY_BUFFER, uvBufferID);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(uv_buffer_data), uv_buffer_data, GL_STATIC_DRAW);
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, 0);
 	// --------------------------------------------------------
 
 	// Create an index buffer object to store the index data that defines triangle faces
 	glGenBuffers(1, &indexBufferID);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBufferID);
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(index_buffer_data), index_buffer_data, GL_STATIC_DRAW);
+	glBindVertexArray(0);
 
 	// Create and compile our GLSL program from the shaders
 	programID = LoadShadersFromFile("../project/shader/sky.vert", "../project/shader/sky.frag", "../project/shader/common.frag");
-	if (programID == 0)
-	{
+	if (programID == 0) {
 		std::cerr << "Failed to load shaders." << std::endl;
 	}
 
@@ -185,27 +189,14 @@ void Skybox::initialize() {
 }
 
 void Skybox::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
-	glBindVertexArray(vertexArrayID);
-
 	glUseProgram(programID);
-
-	glEnableVertexAttribArray(0);
-	glBindBuffer(GL_ARRAY_BUFFER, vertexBufferID);
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, 0);
-
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBufferID);
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 
 	// Also binds the sky texture
 	lighting.setUniforms(programID);
 
-	// Enable UV buffer
-	glEnableVertexAttribArray(1);
-	glBindBuffer(GL_ARRAY_BUFFER, uvBufferID);
-	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, 0);
-
-	// Draw the skybox
+	glBindVertexArray(vertexArrayID);
 	glDrawElements(
 		GL_TRIANGLES,      // mode
 		36,    			   // number of indices
@@ -213,8 +204,7 @@ void Skybox::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) con
 		(void*)0           // element array buffer offset
 	);
 
-	glDisableVertexAttribArray(0);
-	glDisableVertexAttribArray(1);
+	glBindVertexArray(0);
 }
 
 void Skybox::cleanup() const {
