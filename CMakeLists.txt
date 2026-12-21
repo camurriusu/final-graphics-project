@@ -24,6 +24,7 @@ add_executable(final_project
 	project/terrain.cpp
 	project/ice.cpp
 	project/boulder.cpp
+	project/bloom.cpp
 	project/render/shader.cpp
 )
 target_link_libraries(final_project

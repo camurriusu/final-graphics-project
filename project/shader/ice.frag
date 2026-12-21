@@ -15,8 +15,8 @@ uniform sampler2D frostNormalMap;
 uniform sampler2D skyTexture;
 
 // Shadow mapping
-uniform sampler2D shadowMap;
-uniform mat4 lightSpaceMatrix;
+uniform sampler2D shadowMaps[2];
+uniform mat4 lightSpaceMatrices[2];
 
 // Fog
 uniform float fogDistance;
@@ -50,8 +50,8 @@ float noise(vec2 p) {
 	return mix(bottom, top, f.y);
 }
 
-// Shadow mapping
-float shadowAmount(vec3 position) {
+// Lab shadow test on one map, inside says whether the map covers the point
+float shadowTest(sampler2D shadowMap, mat4 lightSpaceMatrix, vec3 position, out bool inside) {
 	vec4 lightClip = lightSpaceMatrix * vec4(position, 1.0);
 	vec3 ndc = lightClip.xyz / lightClip.w;
 	vec3 proj = ndc * 0.5 + 0.5;
@@ -59,11 +59,21 @@ float shadowAmount(vec3 position) {
 	float depth = proj.z;
 	float shadow = 1.0;
 	// Leave fragments lit if outside light's view
-	if (lightClip.w > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && depth <= 1.0) {
+	inside = lightClip.w > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && depth <= 1.0;
+	if (inside) {
 		float existingDepth = texture(shadowMap, uv).r;
 		shadow = (depth >= existingDepth + 1e-3) ? 0.0 : 1.0;
 	}
 	return shadow;
+}
+
+// Detailed map where it covers the point, otherwise the coarse one
+float shadowAmount(vec3 position) {
+	bool inside;
+	float shadow = shadowTest(shadowMaps[0], lightSpaceMatrices[0], position, inside);
+	if (inside)
+		return shadow;
+	return shadowTest(shadowMaps[1], lightSpaceMatrices[1], position, inside);
 }
 
 // Find sky colour in a direction, using same layout as skybox
@@ -154,9 +164,6 @@ void main()
 
 	v = applyFog(v, worldPosition);
 
-	// Tone mapping
-	vec3 c = v / (1.0 + v);
-
-	// Gamma correction
-	finalColor = pow(c, vec3(1.0/2.2));
+	// HDR colour, tone mapped after bloom
+	finalColor = v;
 }

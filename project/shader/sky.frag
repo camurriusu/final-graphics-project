@@ -53,14 +53,13 @@ vec3 horizonFogColor(vec2 direction) {
 
 void main()
 {
-    // Texture lookup
-    finalColor = texture(textureSampler, uv).rgb;
+    // Texture lookup, then undo gamma and tone mapping so it matches the HDR scene
+    vec3 c = pow(texture(textureSampler, uv).rgb, vec3(2.2));
+    finalColor = c / max(1.0 - c, 0.05);
 
     // Below the horizon, show the same colours as the fog
     vec3 d = normalize(direction);
     vec3 fogColor = horizonFogColor(d.xz);
 
-    // Tone mapping and gamma correction, like the other shaders
-    fogColor = pow(fogColor / (1.0 + fogColor), vec3(1.0/2.2));
     finalColor = mix(finalColor, fogColor, 1.0 - smoothstep(-0.02, 0.0, d.y));
 }

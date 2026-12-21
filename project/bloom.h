@@ -1,0 +1,36 @@
+#ifndef BLOOM_H
+#define BLOOM_H
+
+#include <glad/gl.h>
+
+struct Bloom {
+	// Scene drawn here first, in HDR
+	GLuint sceneFBO;
+	GLuint sceneTexture;
+	GLuint sceneDepthBuffer;
+
+	// Bright parts, blurred back and forth between two textures at half size
+	GLuint blurFBOs[2];
+	GLuint blurTextures[2];
+
+	int width;
+	int height;
+
+	// Full-screen triangle needs a vertex array, even with no buffers
+	GLuint vertexArrayID;
+
+	GLuint brightProgramID;
+	GLuint blurProgramID;
+	GLuint finalProgramID;
+	GLuint thresholdID;
+	GLuint directionID;
+	GLuint strengthID;
+
+	void initialize(int screenWidth, int screenHeight);
+	void resize(int screenWidth, int screenHeight);
+	void beginScene() const;
+	void render() const;
+	void cleanup() const;
+};
+
+#endif //BLOOM_H
