@@ -40,8 +40,9 @@ void Ice::initialize(const GLuint textures[5]) {
 	cameraPositionID = glGetUniformLocation(programID, "cameraPosition");
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
-	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
-	shadowMapID = glGetUniformLocation(programID, "shadowMap");
+	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrices");
+	shadowMapIDs[0] = glGetUniformLocation(programID, "shadowMaps[0]");
+	shadowMapIDs[1] = glGetUniformLocation(programID, "shadowMaps[1]");
 	fogDistanceID = glGetUniformLocation(programID, "fogDistance");
 	fogFadeID = glGetUniformLocation(programID, "fogFade");
 
@@ -52,7 +53,7 @@ void Ice::initialize(const GLuint textures[5]) {
 	}
 }
 
-void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap, const Terrain &terrain) const {
+void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const Terrain &terrain) const {
 	glUseProgram(programID);
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
@@ -60,10 +61,12 @@ void Ice::render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition,
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
 	glUniform3fv(sunIntensityID, 1, &sunIntensity[0]);
 
-	glUniformMatrix4fv(lightMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
-	glActiveTexture(GL_TEXTURE5);
-	glBindTexture(GL_TEXTURE_2D, shadowMap);
-	glUniform1i(shadowMapID, 5);
+	glUniformMatrix4fv(lightMatrixID, SHADOW_CASCADES, GL_FALSE, &lightMatrices[0][0][0]);
+	for (int i = 0; i < SHADOW_CASCADES; ++i) {
+		glActiveTexture(GL_TEXTURE5 + i);
+		glBindTexture(GL_TEXTURE_2D, shadowMaps[i]);
+		glUniform1i(shadowMapIDs[i], 5 + i);
+	}
 	glUniform1f(fogDistanceID, VIEW_DISTANCE);
 	glUniform1f(fogFadeID, FOG_FADE);
 

@@ -137,8 +137,9 @@ void Boulders::initialize(const GLuint snowTexture, const GLuint skyTexture) {
 	cameraPositionID = glGetUniformLocation(programID, "cameraPosition");
 	fogDistanceID = glGetUniformLocation(programID, "fogDistance");
 	fogFadeID = glGetUniformLocation(programID, "fogFade");
-	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
-	shadowMapID = glGetUniformLocation(programID, "shadowMap");
+	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrices");
+	shadowMapIDs[0] = glGetUniformLocation(programID, "shadowMaps[0]");
+	shadowMapIDs[1] = glGetUniformLocation(programID, "shadowMaps[1]");
 
 	depthProgramID = LoadShadersFromFile("../project/shader/depth.vert", "../project/shader/depth.frag");
 	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
@@ -230,7 +231,7 @@ void Boulders::renderDepth(const glm::mat4 &lightMatrix) const {
 	glBindVertexArray(0);
 }
 
-void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap, const glm::vec3 &cameraPosition) const {
+void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const glm::vec3 &cameraPosition) const {
 	glUseProgram(programID);
 
 	glUniform3fv(sunDirectionID, 1, &sunDirection[0]);
@@ -242,10 +243,12 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirecti
 	glBindTexture(GL_TEXTURE_2D, snowTextureID);
 	glUniform1i(snowSamplerID, 2);
 
-	glUniformMatrix4fv(lightMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
-	glActiveTexture(GL_TEXTURE3);
-	glBindTexture(GL_TEXTURE_2D, shadowMap);
-	glUniform1i(shadowMapID, 3);
+	glUniformMatrix4fv(lightMatrixID, SHADOW_CASCADES, GL_FALSE, &lightMatrices[0][0][0]);
+	for (int i = 0; i < SHADOW_CASCADES; ++i) {
+		glActiveTexture(GL_TEXTURE5 + i);
+		glBindTexture(GL_TEXTURE_2D, shadowMaps[i]);
+		glUniform1i(shadowMapIDs[i], 5 + i);
+	}
 
 	glActiveTexture(GL_TEXTURE4);
 	glBindTexture(GL_TEXTURE_2D, skyTextureID);

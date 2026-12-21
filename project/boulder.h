@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "terrain.h"
+
 constexpr int BOULDER_MODELS = 5;
 
 struct BoulderModel {
@@ -52,7 +54,7 @@ struct Boulders {
 	GLuint fogFadeID;
 	GLuint programID;
 	GLuint lightMatrixID;
-	GLuint shadowMapID;
+	GLuint shadowMapIDs[SHADOW_CASCADES];
 
 	GLuint depthProgramID;
 	GLuint depthMvpMatrixID;
@@ -60,7 +62,7 @@ struct Boulders {
 	void initialize(GLuint snowTexture, GLuint skyTexture);
 	void update(const glm::vec3 &cameraPosition);
 	void renderDepth(const glm::mat4 &lightMatrix) const;
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, GLuint shadowMap, const glm::vec3 &cameraPosition) const;
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const glm::vec3 &cameraPosition) const;
 	void cleanup() const;
 };
 

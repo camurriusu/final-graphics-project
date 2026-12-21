@@ -24,12 +24,12 @@ struct Ice {
 	GLuint samplerIDs[5];
 	GLuint programID;
 	GLuint lightMatrixID;
-	GLuint shadowMapID;
+	GLuint shadowMapIDs[SHADOW_CASCADES];
 	GLuint fogDistanceID;
 	GLuint fogFadeID;
 
 	void initialize(const GLuint textures[5]);
-	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, GLuint shadowMap, const Terrain &terrain) const;
+	void render(const glm::mat4 &cameraMatrix, const glm::vec3 &cameraPosition, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const Terrain &terrain) const;
 	void cleanup() const;
 };
 

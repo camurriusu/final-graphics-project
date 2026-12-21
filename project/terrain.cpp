@@ -159,8 +159,9 @@ void Terrain::initialize(const GLuint textures[12]) {
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	sunDirectionID = glGetUniformLocation(programID, "sunDirection");
 	sunIntensityID = glGetUniformLocation(programID, "sunIntensity");
-	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrix");
-	shadowMapID = glGetUniformLocation(programID, "shadowMap");
+	lightMatrixID = glGetUniformLocation(programID, "lightSpaceMatrices");
+	shadowMapIDs[0] = glGetUniformLocation(programID, "shadowMaps[0]");
+	shadowMapIDs[1] = glGetUniformLocation(programID, "shadowMaps[1]");
 
 	depthProgramID = LoadShadersFromFile("../project/shader/depth.vert", "../project/shader/depth.frag");
 	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
@@ -249,7 +250,7 @@ void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
 	glBindVertexArray(0);
 }
 
-void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 &lightMatrix, const GLuint shadowMap, const glm::vec3 &cameraPosition) const {
+void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirection, const glm::vec3 &sunIntensity, const glm::mat4 lightMatrices[SHADOW_CASCADES], const GLuint shadowMaps[SHADOW_CASCADES], const glm::vec3 &cameraPosition) const {
 	glUseProgram(programID);
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
@@ -260,10 +261,12 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const glm::vec3 &sunDirectio
 	glUniform1f(fogDistanceID, VIEW_DISTANCE);
 	glUniform1f(fogFadeID, FOG_FADE);
 
-	glUniformMatrix4fv(lightMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
-	glActiveTexture(GL_TEXTURE12);
-	glBindTexture(GL_TEXTURE_2D, shadowMap);
-	glUniform1i(shadowMapID, 12);
+	glUniformMatrix4fv(lightMatrixID, SHADOW_CASCADES, GL_FALSE, &lightMatrices[0][0][0]);
+	for (int i = 0; i < SHADOW_CASCADES; ++i) {
+		glActiveTexture(GL_TEXTURE12 + i);
+		glBindTexture(GL_TEXTURE_2D, shadowMaps[i]);
+		glUniform1i(shadowMapIDs[i], 12 + i);
+	}
 
 	for (int i = 0; i < 12; ++i) {
 		glActiveTexture(GL_TEXTURE0 + i);
