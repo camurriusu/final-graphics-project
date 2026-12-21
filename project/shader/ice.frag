@@ -42,7 +42,8 @@ void main() {
 	vec3 e = normalize(cameraPosition - worldPosition);
 	vec3 r = reflect(-e, n);
 	r.y = abs(r.y);
-	float fresnel = MIN_REFLECTION + (1.0 - MIN_REFLECTION) * pow(1.0 - max(dot(n,e), 0.0), 5.0);
+	float facing = clamp(dot(n,e), 0.0, 1.0);	// rounding can go above 1, which breaks pow
+	float fresnel = MIN_REFLECTION + (1.0 - MIN_REFLECTION) * pow(1.0 - facing, 5.0);
 
 	// Frost is rough, so it reflects less
 	float smoothness = 1.0 - 0.8 * frostAmount;
