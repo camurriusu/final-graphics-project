@@ -1,0 +1,11 @@
+Model Information:
+* title:	Crumbling Stone Watchtower
+* source:	https://sketchfab.com/3d-models/crumbling-stone-watchtower-c6e5072e29e0400180edf5df7e116080
+* author:	Pigcraft (https://sketchfab.com/s8819296)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Crumbling Stone Watchtower" (https://sketchfab.com/3d-models/crumbling-stone-watchtower-c6e5072e29e0400180edf5df7e116080) by Pigcraft (https://sketchfab.com/s8819296) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

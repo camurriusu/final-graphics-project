@@ -11,6 +11,7 @@
 #include "boulder.h"
 #include "tower.h"
 #include "drone.h"
+#include "xwing.h"
 #include "menu.h"
 #include "settings.h"
 #include "postprocess.h"
@@ -143,6 +144,10 @@ int main() {
 	Towers towers{};
 	towers.initialize();
 
+	// X-wing
+	XWing xwing{};
+	xwing.initialize();
+
 	// Drone
 	drone.initialize();
 	drone.position = glm::vec3(0.0f, terrainHeight(0.0f, 20.0f) + 10.0f, 20.0f);
@@ -163,6 +168,7 @@ int main() {
 		lastTime = currentTime;
 
 		moveDrone(deltaTime);
+		xwing.update(drone, viewAzimuth, deltaTime);
 		updateCamera();
 
 		// Rendering, twice as far as the fog so everything visible fits
@@ -218,6 +224,7 @@ int main() {
 		boulders.render(vp, lighting);
 		towers.render(vp, lighting);
 		drone.render(vp, lighting);
+		xwing.render(vp, lighting);
 		ice.render(vp, lighting, terrain);
 		drone.renderFlames(vp);
 
@@ -257,6 +264,7 @@ int main() {
 	ice.cleanup();
 	boulders.cleanup();
 	towers.cleanup();
+	xwing.cleanup();
 	drone.cleanup();
 	lighting.cleanup();
 	postProcess.cleanup();

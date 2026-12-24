@@ -108,7 +108,8 @@ void Drone::update(const float azimuth, const glm::vec3 &direction, const bool b
 	// Extra speed builds up while boosting, then fades. Same for any frame rate
 	const glm::vec3 boostTarget = boosting ? direction * BOOST_SPEED : glm::vec3(0.0f);
 	boostVelocity = glm::mix(boostTarget, boostVelocity, std::exp(-BOOST_FADE * deltaTime));
-	position += (direction * SPEED + boostVelocity) * deltaTime;
+	velocity = direction * SPEED + boostVelocity;
+	position += velocity * deltaTime;
 
 	// Lean towards the direction of flight, and back while braking after a boost
 	glm::vec3 leanTarget = direction * (boosting ? BOOST_LEAN : FLY_LEAN);

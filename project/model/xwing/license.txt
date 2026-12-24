@@ -1,0 +1,11 @@
+Model Information:
+* title:	Red X-Wing
+* source:	https://sketchfab.com/3d-models/red-x-wing-3e85e7eec1804805a2f9afef816723ca
+* author:	Oscar Selstam (https://sketchfab.com/ost)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Red X-Wing" (https://sketchfab.com/3d-models/red-x-wing-3e85e7eec1804805a2f9afef816723ca) by Oscar Selstam (https://sketchfab.com/ost) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

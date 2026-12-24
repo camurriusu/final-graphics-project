@@ -19,6 +19,7 @@ struct Drone {
 	float animationTime;
 
 	glm::vec3 position;
+	glm::vec3 velocity;
 	glm::vec3 lean;				// Direction, length is the angle
 
 	// Boost

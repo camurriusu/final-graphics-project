@@ -13,17 +13,8 @@
 #include <iostream>
 #include <random>
 
-// Random places to try in each square before leaving it empty
-static constexpr int PLACE_TRIES = 60;
-
 // Squares this much wider than the distance setting give that distance on average, measured
 static constexpr float SQUARE_SCALE = 1.2f;
-
-// Part of each square that towers can be in, the rest keeps them apart
-static constexpr float USED_PART = 0.7f;
-
-// Half the width of the base for each unit of height
-static constexpr float BASE_RADIUS = 0.5f;
 
 void Towers::initialize() {
 	model.initialize("../project/model/crumbling_watchtower/dec_crumbling_watchtower.gltf");
@@ -45,7 +36,7 @@ void Towers::initialize() {
 
 // Check ground under the base, false if it is too steep or has ice
 static bool isFlat(const float x, const float z, float &lowest) {
-	const float radius = settings.towerHeight * BASE_RADIUS;
+	const float radius = settings.towerHeight * settings.towerBaseRadius;
 	lowest = terrainHeight(x, z);
 	float highest = lowest;
 
@@ -70,9 +61,9 @@ static Tower placeTower(const int squareX, const int squareZ, const float square
 	std::uniform_real_distribution<float> random(0.0f, 1.0f);
 
 	Tower tower{};
-	for (int i = 0; i < PLACE_TRIES && !tower.placed; ++i) {
-		const float x = (squareX + random(gen) * USED_PART) * squareSize;
-		const float z = (squareZ + random(gen) * USED_PART) * squareSize;
+	for (int i = 0; i < int(settings.towerTries) && !tower.placed; ++i) {
+		const float x = (squareX + random(gen) * settings.towerSquarePart) * squareSize;
+		const float z = (squareZ + random(gen) * settings.towerSquarePart) * squareSize;
 		float ground;
 		if (!isFlat(x, z, ground))
 			continue;

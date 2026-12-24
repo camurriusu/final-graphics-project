@@ -90,6 +90,23 @@ struct Settings {
 	float towerDistance = 500.0f;
 	float towerMaxSlope = 0.15f;
 
+	// Random places to try in each square before leaving it empty
+	float towerTries = 60.0f;
+
+	// Part of each square that towers can be in, the rest keeps them apart
+	float towerSquarePart = 0.7f;
+
+	// Half the width of the checked ground for each unit of height
+	float towerBaseRadius = 0.5f;
+
+	// X-wing, seconds between flights, how far ahead of the camera it passes, and height above the highest hill on its way
+	float xwingLength = 25.0f;
+	float xwingSpeed = 400.0f;
+	float xwingMinWait = 60.0f;
+	float xwingMaxWait = 180.0f;
+	float xwingAhead = 400.0f;
+	float xwingHillClearance = 30.0f;
+
 	// Ice
 	float iceTileSize = 24.0f;
 	float iceBrightness = 0.4f;

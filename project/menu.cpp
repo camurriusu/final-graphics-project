@@ -52,93 +52,104 @@ void Menu::initialize() {
 	// whether terrain has to be made again. Lowest is just above 0 where a value is divided by
 	sections = {
 		{"Camera", false, {
-			{"Field of view", &settings.fieldOfView, NUMBER, 5, 170, 1, 5, 170},
-			{"Distance to drone", &settings.cameraDistance, NUMBER, 5, 100, 1, 0.1f, 1000},
-			{"Exposure", &settings.exposure, NUMBER, 0, 5, 0.1f, 0, ANY},
+			{"Field of view", &settings.fieldOfView, NUMBER, 20, 120, 1, 5, 170},
+			{"Distance to drone", &settings.cameraDistance, NUMBER, 5, 50, 1, 0.1f, 1000},
+			{"Exposure", &settings.exposure, NUMBER, 0, 3, 0.1f, 0, ANY},
 			{"Gamma", &settings.gamma, NUMBER, 1, 4, 0.1f, 0.1f, ANY}}},
 		{"Light", false, {
 			{"Sun height angle", &settings.sunHeight, NUMBER, 1, 89, 1, 1, 89},
 			{"Sun side angle", &settings.sunSide, NUMBER, 0, 360, 5, 0, 360},
-			{"Sun red", &settings.sunColor.r, NUMBER, 0, 20, 0.1f, 0, ANY},
-			{"Sun green", &settings.sunColor.g, NUMBER, 0, 20, 0.1f, 0, ANY},
-			{"Sun blue", &settings.sunColor.b, NUMBER, 0, 20, 0.1f, 0, ANY},
-			{"Sky light red", &settings.skyLight.r, NUMBER, 0, 2, 0.05f, 0, ANY},
-			{"Sky light green", &settings.skyLight.g, NUMBER, 0, 2, 0.05f, 0, ANY},
-			{"Sky light blue", &settings.skyLight.b, NUMBER, 0, 2, 0.05f, 0, ANY},
-			{"Flame", &settings.flameBrightness, NUMBER, 0, 30, 0.5f, 0, ANY},
-			{"Flame when boosting", &settings.boostFlameBrightness, NUMBER, 0, 30, 0.5f, 0, ANY}}},
+			{"Sun red", &settings.sunColor.r, NUMBER, 0, 10, 0.1f, 0, ANY},
+			{"Sun green", &settings.sunColor.g, NUMBER, 0, 10, 0.1f, 0, ANY},
+			{"Sun blue", &settings.sunColor.b, NUMBER, 0, 10, 0.1f, 0, ANY},
+			{"Sky light red", &settings.skyLight.r, NUMBER, 0, 1, 0.05f, 0, ANY},
+			{"Sky light green", &settings.skyLight.g, NUMBER, 0, 1, 0.05f, 0, ANY},
+			{"Sky light blue", &settings.skyLight.b, NUMBER, 0, 1, 0.05f, 0, ANY},
+			{"Flame", &settings.flameBrightness, NUMBER, 0, 20, 0.5f, 0, ANY},
+			{"Flame when boosting", &settings.boostFlameBrightness, NUMBER, 0, 20, 0.5f, 0, ANY}}},
 		{"Fog", false, {
-			{"Starts at distance", &settings.viewDistance, NUMBER, 0, 2000, 50, 0, 3000},
-			{"Length", &settings.fogLength, NUMBER, 10, 1000, 50, 1, 1000},
-			{"Sky colour height", &settings.fogColorHeight, NUMBER, 0, 1, 0.05f, 0, ANY}}},
+			{"Starts at distance", &settings.viewDistance, NUMBER, 0, 1500, 50, 0, 3000},
+			{"Length", &settings.fogLength, NUMBER, 50, 500, 50, 1, 1000},
+			{"Sky colour height", &settings.fogColorHeight, NUMBER, 0, 0.5f, 0.01f, 0, ANY}}},
 		{"Shadows", false, {
 			{"Shadows", &settings.shadows, SWITCH, 0, 1, 1, 0, 1},
 			{"Near map pixels", &settings.nearShadowSize, NUMBER, 256, 8192, 256, 256, 8192},
 			{"Far map pixels", &settings.farShadowSize, NUMBER, 256, 8192, 256, 256, 8192},
-			{"Drone map pixels", &settings.droneShadowSize, NUMBER, 64, 4096, 64, 64, 4096},
+			{"Drone map pixels", &settings.droneShadowSize, NUMBER, 64, 2048, 64, 64, 4096},
 			{"Near map range", &settings.nearShadowRange, NUMBER, 10, 500, 10, 1, ANY},
-			{"Drone map range", &settings.droneShadowRange, NUMBER, 1, 50, 1, 1, ANY},
-			{"Near and drone bias", &settings.nearShadowBias, NUMBER, 0, 0.002f, 0.00001f, -ANY, ANY},
-			{"Far bias", &settings.farShadowBias, NUMBER, 0, 0.002f, 0.00001f, -ANY, ANY},
+			{"Drone map range", &settings.droneShadowRange, NUMBER, 5, 30, 1, 1, ANY},
+			{"Near and drone bias", &settings.nearShadowBias, NUMBER, 0, 0.001f, 0.00001f, -ANY, ANY},
+			{"Far bias", &settings.farShadowBias, NUMBER, 0, 0.001f, 0.00001f, -ANY, ANY},
 			{"Max bias on slopes", &settings.maxBiasScale, NUMBER, 1, 50, 1, 1, ANY},
-			{"Blur in pixels", &settings.shadowBlur, NUMBER, 0, 10, 0.1f, 0, ANY},
+			{"Blur in pixels", &settings.shadowBlur, NUMBER, 0, 3, 0.1f, 0, ANY},
 			{"Redraw after moving", &settings.shadowRedrawDistance, NUMBER, 0, 100, 5, 0, ANY}}},
 		{"Ambient occlusion", false, {
 			{"SSAO", &settings.ssao, SWITCH, 0, 1, 1, 0, 1},
-			{"Strength", &settings.ssaoStrength, NUMBER, 0, 20, 0.5f, 0, ANY},
-			{"Radius", &settings.ssaoRadius, NUMBER, 0, 30, 0.5f, 0.01f, ANY},
-			{"Bias", &settings.ssaoBias, NUMBER, 0, 1, 0.01f, -ANY, ANY},
-			{"Bias per distance", &settings.ssaoBiasPerUnit, NUMBER, 0, 0.05f, 0.001f, -ANY, ANY},
-			{"Fade start", &settings.ssaoFadeStart, NUMBER, 0, 1000, 10, 0, ANY},
-			{"Fade end", &settings.ssaoFadeEnd, NUMBER, 0, 1000, 10, 0, ANY}}},
+			{"Strength", &settings.ssaoStrength, NUMBER, 0, 10, 0.5f, 0, ANY},
+			{"Radius", &settings.ssaoRadius, NUMBER, 0.5f, 15, 0.5f, 0.01f, ANY},
+			{"Bias", &settings.ssaoBias, NUMBER, 0, 0.5f, 0.01f, -ANY, ANY},
+			{"Bias per distance", &settings.ssaoBiasPerUnit, NUMBER, 0, 0.02f, 0.001f, -ANY, ANY},
+			{"Fade start", &settings.ssaoFadeStart, NUMBER, 0, 500, 10, 0, ANY},
+			{"Fade end", &settings.ssaoFadeEnd, NUMBER, 0, 500, 10, 0, ANY}}},
 		{"Bloom", false, {
 			{"Bloom", &settings.bloom, SWITCH, 0, 1, 1, 0, 1},
-			{"Strength", &settings.bloomStrength, NUMBER, 0, 10, 0.1f, 0, ANY},
-			{"Brightness threshold", &settings.bloomThreshold, NUMBER, 0, 20, 0.1f, 0, ANY},
-			{"Blur passes", &settings.bloomPasses, NUMBER, 0, 30, 1, 0, 30}}},
+			{"Strength", &settings.bloomStrength, NUMBER, 0, 5, 0.1f, 0, ANY},
+			{"Brightness threshold", &settings.bloomThreshold, NUMBER, 0, 10, 0.1f, 0, ANY},
+			{"Blur passes", &settings.bloomPasses, NUMBER, 0, 10, 1, 0, 30}}},
 		{"Terrain shape", false, {
-			{"Hill width", &settings.hillWidth, NUMBER, 50, 1000, 10, 1, ANY, true},
-			{"Hill height", &settings.hillHeight, NUMBER, 0, 500, 10, -ANY, ANY, true},
-			{"Noise layers", &settings.octaves, NUMBER, 1, 10, 1, 1, 10, true},
-			{"Layer strength ratio", &settings.octaveStrength, NUMBER, 0, 1, 0.05f, 0, 1, true},
-			{"Layer detail ratio", &settings.octaveScale, NUMBER, 1, 4, 0.1f, 0, ANY, true},
-			{"Valley flatness", &settings.valleyFlatness, NUMBER, 0, 6, 0.1f, 0, ANY, true},
-			{"Lake height", &settings.iceHeight, NUMBER, 0, 150, 1, -ANY, ANY, true}}},
+			{"Hill width", &settings.hillWidth, NUMBER, 100, 1000, 10, 1, ANY, true},
+			{"Hill height", &settings.hillHeight, NUMBER, 0, 400, 10, -ANY, ANY, true},
+			{"Noise layers", &settings.octaves, NUMBER, 1, 8, 1, 1, 10, true},
+			{"Layer strength ratio", &settings.octaveStrength, NUMBER, 0, 0.7f, 0.05f, 0, 1, true},
+			{"Layer detail ratio", &settings.octaveScale, NUMBER, 1, 3, 0.1f, 0, ANY, true},
+			{"Valley flatness", &settings.valleyFlatness, NUMBER, 0.5f, 5, 0.1f, 0, ANY, true},
+			{"Lake height", &settings.iceHeight, NUMBER, 0, 60, 1, -ANY, ANY, true}}},
 		{"Terrain surface", false, {
-			{"Rock steepness", &settings.rockSteepness, NUMBER, 0, 1, 0.01f, 0, 1},
-			{"Rock edge width", &settings.rockEdgeWidth, NUMBER, 0, 1, 0.01f, 0.0001f, ANY},
-			{"Rock edge roughness", &settings.rockEdgeRoughness, NUMBER, 0, 2, 0.05f, -ANY, ANY},
-			{"Texture size", &settings.terrainTileSize, NUMBER, 1, 50, 1, 0.01f, ANY},
+			{"Rock steepness", &settings.rockSteepness, NUMBER, 0, 0.5f, 0.01f, 0, 1},
+			{"Rock edge width", &settings.rockEdgeWidth, NUMBER, 0, 0.3f, 0.01f, 0.0001f, ANY},
+			{"Rock edge roughness", &settings.rockEdgeRoughness, NUMBER, 0, 1, 0.05f, -ANY, ANY},
+			{"Texture size", &settings.terrainTileSize, NUMBER, 1, 30, 1, 0.01f, ANY},
 			{"Bumps", &settings.terrainBumps, NUMBER, 0, 20, 0.5f, -ANY, ANY},
-			{"Rock brightness", &settings.rockBrightness, NUMBER, 0, 5, 0.1f, 0, ANY},
-			{"Snow brightness", &settings.snowBrightness, NUMBER, 0, 5, 0.1f, 0, ANY},
-			{"Gravel brightness", &settings.gravelBrightness, NUMBER, 0, 5, 0.1f, 0, ANY},
+			{"Rock brightness", &settings.rockBrightness, NUMBER, 0, 4, 0.1f, 0, ANY},
+			{"Snow brightness", &settings.snowBrightness, NUMBER, 0, 4, 0.1f, 0, ANY},
+			{"Gravel brightness", &settings.gravelBrightness, NUMBER, 0, 4, 0.1f, 0, ANY},
 			{"Rock patch size", &settings.rockPatchSize, NUMBER, 5, 200, 5, 0.01f, ANY},
 			{"Snow patch size", &settings.snowPatchSize, NUMBER, 5, 200, 5, 0.01f, ANY},
-			{"Lake shore height", &settings.shoreHeight, NUMBER, -5, 20, 0.5f, -ANY, ANY}}},
+			{"Lake shore height", &settings.shoreHeight, NUMBER, -3, 10, 0.5f, -ANY, ANY}}},
 		{"Boulders", false, {
-			{"Most groups per chunk", &settings.boulderGroups, NUMBER, 0, 20, 1, 0, 50, true},
-			{"Most in a group", &settings.boulderGroupSize, NUMBER, 0, 20, 1, 0, 50, true},
-			{"Group radius", &settings.boulderGroupRadius, NUMBER, 0, 100, 5, 0, ANY, true},
+			{"Most groups per chunk", &settings.boulderGroups, NUMBER, 0, 10, 1, 0, 50, true},
+			{"Most in a group", &settings.boulderGroupSize, NUMBER, 1, 10, 1, 0, 50, true},
+			{"Group radius", &settings.boulderGroupRadius, NUMBER, 0, 50, 5, 0, ANY, true},
 			{"Smallest length", &settings.boulderMinLength, NUMBER, 1, 50, 1, 0.1f, ANY, true},
 			{"Biggest length", &settings.boulderMaxLength, NUMBER, 1, 50, 1, 0.1f, ANY, true},
-			{"Steepest ground", &settings.boulderMaxSlope, NUMBER, 0, 3, 0.1f, 0, ANY, true},
-			{"Brightness", &settings.boulderBrightness, NUMBER, 0, 2, 0.05f, 0, ANY},
-			{"Bumps", &settings.boulderBumps, NUMBER, 0, 10, 0.1f, -ANY, ANY}}},
+			{"Steepest ground", &settings.boulderMaxSlope, NUMBER, 0, 1, 0.05f, 0, ANY, true},
+			{"Brightness", &settings.boulderBrightness, NUMBER, 0, 1, 0.05f, 0, ANY},
+			{"Bumps", &settings.boulderBumps, NUMBER, 0, 5, 0.1f, -ANY, ANY}}},
 		{"Towers", false, {
-			{"Height", &settings.towerHeight, NUMBER, 5, 300, 5, 0.1f, ANY, true},
-			{"Average distance", &settings.towerDistance, NUMBER, 200, 2000, 50, 100, ANY, true},
-			{"Steepest ground", &settings.towerMaxSlope, NUMBER, 0, 1, 0.01f, 0, ANY, true}}},
+			{"Height", &settings.towerHeight, NUMBER, 10, 200, 5, 0.1f, ANY, true},
+			{"Average distance", &settings.towerDistance, NUMBER, 200, 1500, 50, 100, ANY, true},
+			{"Steepest ground", &settings.towerMaxSlope, NUMBER, 0, 0.5f, 0.01f, 0, ANY, true},
+			{"Checked base radius", &settings.towerBaseRadius, NUMBER, 0, 1, 0.05f, 0, ANY, true},
+			{"Places to try", &settings.towerTries, NUMBER, 0, 200, 5, 0, 1000, true},
+			{"Used part of square", &settings.towerSquarePart, NUMBER, 0.1f, 1, 0.05f, 0, 1, true}}},
+		{"X-wing", false, {
+			// Has to be faster than the boosting drone to reach it
+			{"Speed", &settings.xwingSpeed, NUMBER, 250, 600, 10, 250, 10000},
+			{"Length", &settings.xwingLength, NUMBER, 5, 100, 5, 0.1f, ANY},
+			{"Shortest wait", &settings.xwingMinWait, NUMBER, 0, 300, 5, 0, ANY},
+			{"Longest wait", &settings.xwingMaxWait, NUMBER, 0, 300, 5, 0, ANY},
+			{"Distance ahead", &settings.xwingAhead, NUMBER, 0, 600, 25, 0, ANY},
+			{"Height above hills", &settings.xwingHillClearance, NUMBER, 10, 150, 5, -ANY, ANY}}},
 		{"Ice", false, {
 			{"Texture size", &settings.iceTileSize, NUMBER, 1, 100, 1, 0.01f, ANY},
-			{"Ice brightness", &settings.iceBrightness, NUMBER, 0, 3, 0.1f, 0, ANY},
-			{"Frost brightness", &settings.frostBrightness, NUMBER, 0, 3, 0.1f, 0, ANY},
+			{"Ice brightness", &settings.iceBrightness, NUMBER, 0, 2, 0.05f, 0, ANY},
+			{"Frost brightness", &settings.frostBrightness, NUMBER, 0, 2, 0.05f, 0, ANY},
 			{"Frost patch size", &settings.frostPatchSize, NUMBER, 5, 200, 5, 0.01f, ANY},
-			{"Ice bumps", &settings.iceBumps, NUMBER, 0, 1, 0.01f, -ANY, ANY},
-			{"Frost bumps", &settings.frostBumps, NUMBER, 0, 20, 0.1f, -ANY, ANY},
+			{"Ice bumps", &settings.iceBumps, NUMBER, 0, 0.3f, 0.01f, -ANY, ANY},
+			{"Frost bumps", &settings.frostBumps, NUMBER, 0, 10, 0.1f, -ANY, ANY},
 			{"Lowest reflection", &settings.iceReflection, NUMBER, 0, 1, 0.05f, 0, 1},
-			{"Sun highlight", &settings.iceHighlight, NUMBER, 0, 50, 0.5f, 0, ANY},
-			{"Highlight sharpness", &settings.iceShininess, NUMBER, 1, 5000, 100, 1, ANY}}},
+			{"Sun highlight", &settings.iceHighlight, NUMBER, 0, 20, 0.5f, 0, ANY},
+			{"Highlight sharpness", &settings.iceShininess, NUMBER, 100, 5000, 100, 1, ANY}}},
 	};
 
 	// Settings keep the value they start with as their default
@@ -369,12 +380,13 @@ void Menu::setValue(Setting &setting, const float value) {
 	outdated = true;
 }
 
-// Value from the mouse position, in whole steps
+// Value from the mouse position, in whole steps inside the range of the slider
 void Menu::dragSlider() {
 	Setting &setting = *selectedSetting();
 	const float amount = glm::clamp((mouse.x - panelLeft() - SLIDER_LEFT) / SLIDER_WIDTH, 0.0f, 1.0f);
 	const float value = setting.sliderStart + amount * (setting.sliderEnd - setting.sliderStart);
-	setValue(setting, std::round(value / setting.step) * setting.step);
+	const float rounded = std::round(value / setting.step) * setting.step;
+	setValue(setting, glm::clamp(rounded, setting.sliderStart, setting.sliderEnd));
 }
 
 // Put the current number in the box, all selected
