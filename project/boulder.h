@@ -36,6 +36,7 @@ struct Boulders {
 
 	void initialize(GLuint snowTexture);
 	void update(const glm::vec3 &cameraPosition);
+	void clear();
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void cleanup() const;

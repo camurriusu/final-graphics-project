@@ -1,4 +1,5 @@
 #include "ice.h"
+#include "settings.h"
 #include <render/shader.h>
 #include <render/texture.h>
 
@@ -53,14 +54,23 @@ void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	lighting.setUniforms(programID);
 	BindTextures(textureIDs, ICE_TEXTURES);
+	SetUniform(programID, "tileSize", settings.iceTileSize);
+	SetUniform(programID, "iceBrightness", settings.iceBrightness);
+	SetUniform(programID, "frostBrightness", settings.frostBrightness);
+	SetUniform(programID, "frostPatchSize", settings.frostPatchSize);
+	SetUniform(programID, "iceBumps", settings.iceBumps);
+	SetUniform(programID, "frostBumps", settings.frostBumps);
+	SetUniform(programID, "minReflection", settings.iceReflection);
+	SetUniform(programID, "highlightStrength", settings.iceHighlight);
+	SetUniform(programID, "shininess", settings.iceShininess);
 
 	// Draw ice under every loaded terrain chunk, so it never goes past the terrain
 	glBindVertexArray(vertexArrayID);
 	for (const auto &chunk : terrain.chunks) {
-		if (chunk.second.lowest.y >= ICE_HEIGHT || isBoxInFog(lighting.cameraPosition, chunk.second.lowest, chunk.second.highest))
+		if (chunk.second.lowest.y >= settings.iceHeight || isBoxInFog(lighting.cameraPosition, chunk.second.lowest, chunk.second.highest))
 			continue;
 
-		const glm::vec3 modelOffset(chunk.first.first * CHUNK_SIZE, ICE_HEIGHT, chunk.first.second * CHUNK_SIZE);
+		const glm::vec3 modelOffset(chunk.first.first * CHUNK_SIZE, settings.iceHeight, chunk.first.second * CHUNK_SIZE);
 		glUniform3fv(modelOffsetID, 1, &modelOffset[0]);
 		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, (void*)0);
 	}

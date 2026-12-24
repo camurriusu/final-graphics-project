@@ -1,4 +1,5 @@
 #include "terrain.h"
+#include "settings.h"
 #include <render/shader.h>
 #include <render/texture.h>
 
@@ -9,13 +10,13 @@
 #include <iostream>
 #include <vector>
 
-// Hill settings
-static constexpr int OCTAVES = 5;
-static constexpr float HILL_WIDTH = 300.0f;
-static constexpr float HILL_HEIGHT = 150.0f;
+// The sky fades into the fog colour just below the horizon, this far down for each unit of distance
+static constexpr float HORIZON_MARGIN = 0.03f;
 
-// The sky fades into the fog colour this far below the camera at the edge of the terrain
-static constexpr float HORIZON_MARGIN = 30.0f;
+// One more ring of chunks, fully in fog, so the terrain never visibly ends
+static float loadDistance() {
+	return settings.fogEnd() + CHUNK_SIZE;
+}
 
 static const TextureFile TEXTURE_FILES[TERRAIN_TEXTURES] = {
 	{"rockTexture", "../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB},
@@ -33,18 +34,18 @@ static const TextureFile TEXTURE_FILES[TERRAIN_TEXTURES] = {
 
 float terrainHeight(float x, float z) {
 	// Layers of weaker and smaller noise
-	glm::vec2 p = glm::vec2(x, z) / HILL_WIDTH;
+	glm::vec2 p = glm::vec2(x, z) / settings.hillWidth;
 	float height = 0.0f;
 	float amplitude = 0.5f;
-	for (int i = 0; i < OCTAVES; ++i) {
+	for (int i = 0; i < int(settings.octaves); ++i) {
 		height += amplitude * glm::perlin(p);
-		p *= 2.0f;
-		amplitude *= 0.4f;
+		p *= settings.octaveScale;
+		amplitude *= settings.octaveStrength;
 	}
 
-	// Square to flatten valleys
+	// Power above 1 flattens valleys
 	height = glm::clamp(height + 0.5f, 0.0f, 1.0f);
-	return height * height * HILL_HEIGHT;
+	return std::pow(height, settings.valleyFlatness) * settings.hillHeight;
 }
 
 void TerrainChunk::initialize(const int chunkX, const int chunkZ, const GLuint indexBufferID) {
@@ -60,8 +61,8 @@ void TerrainChunk::initialize(const int chunkX, const int chunkZ, const GLuint i
 	}
 
 	// Starts with top and bottom swapped, then grows to fit the heights
-	lowest = glm::vec3(chunkX * CHUNK_SIZE, HILL_HEIGHT, chunkZ * CHUNK_SIZE);
-	highest = lowest + glm::vec3(CHUNK_SIZE, -HILL_HEIGHT, CHUNK_SIZE);
+	lowest = glm::vec3(chunkX * CHUNK_SIZE, 1e9f, chunkZ * CHUNK_SIZE);
+	highest = glm::vec3(lowest.x + CHUNK_SIZE, -1e9f, lowest.z + CHUNK_SIZE);
 	std::vector<glm::vec3> vertices;
 	std::vector<glm::vec3> normals;
 	for (int j = 1; j <= CHUNK_CELLS + 1; ++j) {
@@ -141,9 +142,6 @@ void Terrain::initialize() {
 	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
 	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
 
-	// These never change, so set them once
-	glUseProgram(programID);
-	glUniform1f(glGetUniformLocation(programID, "iceHeight"), ICE_HEIGHT);
 	LoadTextures(programID, TEXTURE_FILES, TERRAIN_TEXTURES, textureIDs);
 }
 
@@ -176,31 +174,38 @@ bool isBoxVisible(const glm::mat4 &matrix, const glm::vec3 &lowest, const glm::v
 // Whether all of a box is behind full fog and below the horizon, where the sky has the same colour
 bool isBoxInFog(const glm::vec3 &cameraPosition, const glm::vec3 &lowest, const glm::vec3 &highest) {
 	const glm::vec3 closest = glm::clamp(cameraPosition, lowest, highest);
-	return glm::distance(cameraPosition, closest) > FOG_END && highest.y < cameraPosition.y - HORIZON_MARGIN;
+	return glm::distance(cameraPosition, closest) > settings.fogEnd() && highest.y < cameraPosition.y - HORIZON_MARGIN * loadDistance();
 }
 
 // Create chunks within load distance in a circle and delete those outside it
 void Terrain::update(const glm::vec3 &cameraPosition) {
 	const int cameraX = static_cast<int>(std::floor(cameraPosition.x / CHUNK_SIZE));
 	const int cameraZ = static_cast<int>(std::floor(cameraPosition.z / CHUNK_SIZE));
-	const int rings = static_cast<int>(LOAD_DISTANCE / CHUNK_SIZE) + 1;
+	const int rings = static_cast<int>(loadDistance() / CHUNK_SIZE) + 1;
 
 	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
 		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
 			const std::pair<int, int> key(x, z);
-			if (chunkDistance(x, z, cameraPosition) < LOAD_DISTANCE && chunks.count(key) == 0)
+			if (chunkDistance(x, z, cameraPosition) < loadDistance() && chunks.count(key) == 0)
 				chunks[key].initialize(x, z, indexBufferID);
 		}
 	}
 
 	for (auto it = chunks.begin(); it != chunks.end();) {
-		if (chunkDistance(it->first.first, it->first.second, cameraPosition) >= LOAD_DISTANCE) {
+		if (chunkDistance(it->first.first, it->first.second, cameraPosition) >= loadDistance()) {
 			it->second.cleanup();
 			it = chunks.erase(it);
 		} else {
 			++it;
 		}
 	}
+}
+
+// Delete all chunks, update makes them again
+void Terrain::clear() {
+	for (const auto &chunk : chunks)
+		chunk.second.cleanup();
+	chunks.clear();
 }
 
 void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
@@ -219,6 +224,18 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) co
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	lighting.setUniforms(programID);
 	BindTextures(textureIDs, TERRAIN_TEXTURES);
+	SetUniform(programID, "iceHeight", settings.iceHeight);
+	SetUniform(programID, "rockSteepness", settings.rockSteepness);
+	SetUniform(programID, "rockEdgeWidth", settings.rockEdgeWidth);
+	SetUniform(programID, "edgeRoughness", settings.rockEdgeRoughness);
+	SetUniform(programID, "tileSize", settings.terrainTileSize);
+	SetUniform(programID, "bumpStrength", settings.terrainBumps);
+	SetUniform(programID, "rockBrightness", settings.rockBrightness);
+	SetUniform(programID, "snowBrightness", settings.snowBrightness);
+	SetUniform(programID, "gravelBrightness", settings.gravelBrightness);
+	SetUniform(programID, "rockPatchSize", settings.rockPatchSize);
+	SetUniform(programID, "snowPatchSize", settings.snowPatchSize);
+	SetUniform(programID, "shoreHeight", settings.shoreHeight);
 
 	for (const auto &chunk : chunks) {
 		const glm::vec3 &lowest = chunk.second.lowest;
@@ -229,9 +246,7 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) co
 }
 
 void Terrain::cleanup() {
-	for (const auto &chunk : chunks)
-		chunk.second.cleanup();
-	chunks.clear();
+	clear();
 	glDeleteBuffers(1, &indexBufferID);
 	glDeleteTextures(TERRAIN_TEXTURES, textureIDs);
 	glDeleteProgram(programID);

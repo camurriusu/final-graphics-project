@@ -1,4 +1,5 @@
 #include "ssao.h"
+#include "settings.h"
 #include <render/shader.h>
 #include <render/texture.h>
 
@@ -66,6 +67,12 @@ void Ssao::render(const GLuint depthTexture, const glm::mat4 &projectionMatrix) 
 	glBindFramebuffer(GL_FRAMEBUFFER, FBO);
 	glUseProgram(programID);
 	glUniformMatrix4fv(projectionID, 1, GL_FALSE, &projectionMatrix[0][0]);
+	SetUniform(programID, "radius", settings.ssaoRadius);
+	SetUniform(programID, "strength", settings.ssaoStrength);
+	SetUniform(programID, "bias", settings.ssaoBias);
+	SetUniform(programID, "biasPerUnit", settings.ssaoBiasPerUnit);
+	SetUniform(programID, "fadeStart", settings.ssaoFadeStart);
+	SetUniform(programID, "fadeEnd", settings.ssaoFadeEnd);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
 	BindTextures(textures, 2);

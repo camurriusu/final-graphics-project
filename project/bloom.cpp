@@ -1,11 +1,9 @@
 #include "bloom.h"
+#include "settings.h"
 #include <render/shader.h>
 #include <render/texture.h>
 
 #include <iostream>
-
-// Horizontal and vertical blur passes
-static constexpr int BLUR_PASSES = 4;
 
 void Bloom::initialize() {
 	glGenFramebuffers(2, FBOs);
@@ -33,12 +31,13 @@ void Bloom::render(const GLuint sceneTexture) const {
 
 	glBindFramebuffer(GL_FRAMEBUFFER, FBOs[0]);
 	glUseProgram(brightProgramID);
+	SetUniform(brightProgramID, "threshold", settings.bloomThreshold);
 	glBindTexture(GL_TEXTURE_2D, sceneTexture);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
 	// Blur horizontally into the other texture, then vertically back
 	glUseProgram(blurProgramID);
-	for (int i = 0; i < BLUR_PASSES; ++i) {
+	for (int i = 0; i < int(settings.bloomPasses); ++i) {
 		glBindFramebuffer(GL_FRAMEBUFFER, FBOs[1]);
 		glUniform2f(directionID, 1.0f, 0.0f);
 		glBindTexture(GL_TEXTURE_2D, textures[0]);

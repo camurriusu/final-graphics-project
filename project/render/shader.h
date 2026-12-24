@@ -8,4 +8,7 @@ GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_fi
 
 GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentShaderCode);
 
+// Set a number in a shader, program must be in use
+void SetUniform(GLuint programID, const char *name, float value);
+
 #endif

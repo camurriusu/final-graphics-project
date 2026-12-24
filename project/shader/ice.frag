@@ -7,30 +7,30 @@ uniform sampler2D frostTexture;
 uniform sampler2D iceNormalMap;
 uniform sampler2D frostNormalMap;
 
-const float TILE_SIZE = 24.0;
-const float ICE_BRIGHTNESS = 0.4;
-const float FROST_BRIGHTNESS = 0.9;
-const float FROST_PATCH_SIZE = 30.0;
-const float BUMP_STRENGTH = 0.05;
-const float FROST_BUMP_STRENGTH = 3.4;
-const float MIN_REFLECTION = 0.3;
-const float SHININESS = 1400.0;
-const float HIGHLIGHT_STRENGTH = 4.0;
+uniform float tileSize;
+uniform float iceBrightness;
+uniform float frostBrightness;
+uniform float frostPatchSize;
+uniform float iceBumps;
+uniform float frostBumps;
+uniform float minReflection;
+uniform float highlightStrength;
+uniform float shininess;
 
 void main() {
 	// Mix two sizes of texture to hide repetition
-	vec2 uv = worldPosition.xz / TILE_SIZE;
-	vec3 color = mix(texture(iceTexture, uv).rgb, texture(iceTexture, uv * 0.23).rgb, 0.5) * ICE_BRIGHTNESS;
+	vec2 uv = worldPosition.xz / tileSize;
+	vec3 color = mix(texture(iceTexture, uv).rgb, texture(iceTexture, uv * 0.23).rgb, 0.5) * iceBrightness;
 
 	// Frost in patches with uneven edges
-	vec3 frost = texture(frostTexture, uv).rgb * FROST_BRIGHTNESS;
-	float frostAmount = noise(worldPosition.xz / FROST_PATCH_SIZE) * 0.7 + noise(worldPosition.xz / FROST_PATCH_SIZE * 4.0) * 0.3;
+	vec3 frost = texture(frostTexture, uv).rgb * frostBrightness;
+	float frostAmount = noise(worldPosition.xz / frostPatchSize) * 0.7 + noise(worldPosition.xz / frostPatchSize * 4.0) * 0.3;
 	frostAmount = smoothstep(0.45, 0.7, frostAmount + (frost.r - 0.3) * 0.5);
 	color = mix(color, frost, frostAmount);
 
 	// Normal mapping
-	vec2 tilt = (texture(iceNormalMap, uv).rg * 2.0 - 1.0) * BUMP_STRENGTH;
-	vec2 frostTilt = (texture(frostNormalMap, uv).rg * 2.0 - 1.0) * FROST_BUMP_STRENGTH;
+	vec2 tilt = (texture(iceNormalMap, uv).rg * 2.0 - 1.0) * iceBumps;
+	vec2 frostTilt = (texture(frostNormalMap, uv).rg * 2.0 - 1.0) * frostBumps;
 	tilt = mix(tilt, frostTilt, frostAmount);
 	vec3 n = normalize(vec3(tilt.x, 1.0, -tilt.y));
 
@@ -43,7 +43,7 @@ void main() {
 	vec3 r = reflect(-e, n);
 	r.y = abs(r.y);
 	float facing = clamp(dot(n,e), 0.0, 1.0);	// rounding can go above 1, which breaks pow
-	float fresnel = MIN_REFLECTION + (1.0 - MIN_REFLECTION) * pow(1.0 - facing, 5.0);
+	float fresnel = minReflection + (1.0 - minReflection) * pow(1.0 - facing, 5.0);
 
 	// Frost is rough, so it reflects less
 	float smoothness = 1.0 - 0.8 * frostAmount;
@@ -51,7 +51,7 @@ void main() {
 
 	// Sun highlight (Blinn-Phong)
 	vec3 h = normalize(sunDirection + e);
-	v += shadow * sunIntensity * HIGHLIGHT_STRENGTH * pow(max(dot(n,h), 0.0), SHININESS) * smoothness;
+	v += shadow * sunIntensity * highlightStrength * pow(max(dot(n,h), 0.0), shininess) * smoothness;
 
 	// Tone mapped after bloom
 	finalColor = applyFog(v, worldPosition);

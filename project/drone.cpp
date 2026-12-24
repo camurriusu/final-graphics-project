@@ -1,4 +1,5 @@
 #include "drone.h"
+#include "settings.h"
 #include <render/shader.h>
 #include <render/texture.h>
 
@@ -31,8 +32,6 @@ static constexpr float SPIN_DURATION = 2.0f;
 static constexpr float SPIN_RADIUS = 0.5f;
 static constexpr float SPIN_STOP_SPEED = 10.0f;
 
-static constexpr float FLAME_BRIGHTNESS = 2.0f;
-static constexpr float BOOST_FLAME_BRIGHTNESS = 8.0f;
 
 // Mesh numbers in the model file. All flames have the same shape, in two colours
 static constexpr int ROBOT_MESH = 0;
@@ -164,7 +163,7 @@ void Drone::renderFlames(const glm::mat4 &cameraMatrix) const {
 
 	// Brighter with more extra speed
 	const float boostAmount = glm::length(boostVelocity) / BOOST_SPEED;
-	glUniform1f(flameBrightnessID, glm::mix(FLAME_BRIGHTNESS, BOOST_FLAME_BRIGHTNESS, boostAmount));
+	glUniform1f(flameBrightnessID, glm::mix(settings.flameBrightness, settings.boostFlameBrightness, boostAmount));
 
 	// Add light on top of the scene without hiding what is behind
 	glEnable(GL_BLEND);

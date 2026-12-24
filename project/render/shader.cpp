@@ -104,3 +104,7 @@ GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentS
 
 	return ProgramID;
 }
+
+void SetUniform(const GLuint programID, const char *name, const float value) {
+	glUniform1f(glGetUniformLocation(programID, name), value);
+}

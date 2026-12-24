@@ -4,6 +4,17 @@ in vec3 worldNormal;
 out vec3 finalColor;
 
 uniform float iceHeight;
+uniform float rockSteepness;
+uniform float rockEdgeWidth;
+uniform float edgeRoughness;
+uniform float tileSize;
+uniform float bumpStrength;
+uniform float rockBrightness;
+uniform float snowBrightness;
+uniform float gravelBrightness;
+uniform float rockPatchSize;
+uniform float snowPatchSize;
+uniform float shoreHeight;
 
 uniform sampler2D rockTexture;
 uniform sampler2D darkRockTexture;
@@ -18,19 +29,11 @@ uniform sampler2D snowFloorNormalMap;
 uniform sampler2D gravelNormalMap;
 uniform sampler2D rockHeightMap;
 
-const float TILE_SIZE = 8.0;
-const vec3 ROCK_BRIGHTNESS = vec3(0.6);
-const vec3 DARK_ROCK_BRIGHTNESS = vec3(0.66, 0.85, 1.17);
-const float ROCK_PATCH_SIZE = 40.0;
-const vec3 SNOW_BRIGHTNESS = vec3(2.2);
-const vec3 SNOW_FLOOR_BRIGHTNESS = vec3(5.7, 5.7, 6.3);
-const float SNOW_PATCH_SIZE = 20.0;
-const vec3 GRAVEL_BRIGHTNESS = vec3(1.7);
-const float SHORE_HEIGHT = 1.0;
+// Match the second rock and snow textures to the first ones
+const vec3 DARK_ROCK_TINT = vec3(1.1, 1.417, 1.95);
+const vec3 SNOW_FLOOR_TINT = vec3(2.59, 2.59, 2.864);
 const float SHORE_PATCH_SIZE = 8.0;
-const float EDGE_ROUGHNESS = 0.3;
 const float ROCK_AVERAGE_HEIGHT = 0.58;
-const float BUMP_STRENGTH = 5.0;
 
 // The 4 closest tiles, each with a random rotation and a weight to blend them
 vec2 uv, uvDx, uvDy;
@@ -38,7 +41,7 @@ mat2 rotations[4];
 float weights[4];
 
 void findTiles() {
-	uv = worldPosition.xz / TILE_SIZE;
+	uv = worldPosition.xz / tileSize;
 	uvDx = dFdx(uv);
 	uvDy = dFdy(uv);
 
@@ -96,30 +99,30 @@ void main() {
 	float rockHeight = sampleColor(rockHeightMap).r - ROCK_AVERAGE_HEIGHT;
 
 	// Snow on flat ground and rock on steep slopes, snow stays in cracks and raised rock shows first
-	float steepness = 1.0 - normal.y + rockHeight * EDGE_ROUGHNESS;
-	float rock = smoothstep(0.13, 0.17, steepness);
+	float steepness = 1.0 - normal.y + rockHeight * edgeRoughness;
+	float rock = smoothstep(rockSteepness - rockEdgeWidth * 0.5, rockSteepness + rockEdgeWidth * 0.5, steepness);
 
 	// Gravel on lake shores, with uneven width
-	float shoreHeight = worldPosition.y - iceHeight;
-	shoreHeight += (noise(worldPosition.xz / SHORE_PATCH_SIZE) - 0.5) * 2.0;
-	shoreHeight += rockHeight * 3.0;
-	float gravel = (1.0 - rock) * (1.0 - smoothstep(SHORE_HEIGHT - 0.3, SHORE_HEIGHT + 0.3, shoreHeight));
+	float aboveIce = worldPosition.y - iceHeight;
+	aboveIce += (noise(worldPosition.xz / SHORE_PATCH_SIZE) - 0.5) * 2.0;
+	aboveIce += rockHeight * 3.0;
+	float gravel = (1.0 - rock) * (1.0 - smoothstep(shoreHeight - 0.3, shoreHeight + 0.3, aboveIce));
 	float snow = 1.0 - rock - gravel;
 
 	// Patches of the second rock and snow textures
-	float darkRock = smoothstep(0.4, 0.6, noise(worldPosition.xz / ROCK_PATCH_SIZE));
-	float snowFloor = smoothstep(0.3, 0.7, noise(worldPosition.xz / SNOW_PATCH_SIZE));
+	float darkRock = smoothstep(0.4, 0.6, noise(worldPosition.xz / rockPatchSize));
+	float snowFloor = smoothstep(0.3, 0.7, noise(worldPosition.xz / snowPatchSize));
 
 	vec3 color = vec3(0.0);
 	vec2 tilt = vec2(0.0);
-	addMaterial(rockTexture, rockNormalMap, ROCK_BRIGHTNESS, rock * (1.0 - darkRock), color, tilt);
-	addMaterial(darkRockTexture, darkRockNormalMap, DARK_ROCK_BRIGHTNESS, rock * darkRock, color, tilt);
-	addMaterial(snowTexture, snowNormalMap, SNOW_BRIGHTNESS, snow * (1.0 - snowFloor), color, tilt);
-	addMaterial(snowFloorTexture, snowFloorNormalMap, SNOW_FLOOR_BRIGHTNESS, snow * snowFloor, color, tilt);
-	addMaterial(gravelTexture, gravelNormalMap, GRAVEL_BRIGHTNESS, gravel, color, tilt);
+	addMaterial(rockTexture, rockNormalMap, vec3(rockBrightness), rock * (1.0 - darkRock), color, tilt);
+	addMaterial(darkRockTexture, darkRockNormalMap, rockBrightness * DARK_ROCK_TINT, rock * darkRock, color, tilt);
+	addMaterial(snowTexture, snowNormalMap, vec3(snowBrightness), snow * (1.0 - snowFloor), color, tilt);
+	addMaterial(snowFloorTexture, snowFloorNormalMap, snowBrightness * SNOW_FLOOR_TINT, snow * snowFloor, color, tilt);
+	addMaterial(gravelTexture, gravelNormalMap, vec3(gravelBrightness), gravel, color, tilt);
 
 	// Normal mapping
-	vec3 n = normalize(normal + vec3(tilt.x, 0.0, tilt.y) * BUMP_STRENGTH);
+	vec3 n = normalize(normal + vec3(tilt.x, 0.0, tilt.y) * bumpStrength);
 
 	// Lighting, tone mapped after bloom
 	vec3 v = diffuseLight(color, n, shadowAmount(worldPosition, normal));

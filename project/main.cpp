@@ -10,6 +10,8 @@
 #include "ice.h"
 #include "boulder.h"
 #include "drone.h"
+#include "menu.h"
+#include "settings.h"
 #include "postprocess.h"
 
 #include <cmath>
@@ -29,6 +31,9 @@ static void key_callback(GLFWwindow *window, int key, int scancode, int action, 
 static void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 static void toggleFullscreen();
 static void cursor_callback(GLFWwindow *window, double xpos, double ypos);
+static void mouse_button_callback(GLFWwindow *window, int button, int action, int mods);
+static void scroll_callback(GLFWwindow *window, double xoffset, double yoffset);
+static void char_callback(GLFWwindow *window, unsigned int letter);
 static void moveDrone(float deltaTime);
 static void updateCamera();
 
@@ -36,9 +41,7 @@ static void updateCamera();
 static glm::vec3 eye_center;
 static glm::vec3 lookat;
 static glm::vec3 up(0.0f, 1.0f, 0.0f);
-static float FoV = 45.0f;
 static float zNear = 0.5f;
-static float zFar = 2000.0f;
 
 // Player, the camera follows it
 static Drone drone;
@@ -46,15 +49,20 @@ static Drone drone;
 // Global so it can be resized with the window
 static PostProcess postProcess;
 
+// Graphics settings
+static Menu menu;
+
 // View control
 static float viewAzimuth = glm::radians(-90.0f);
 static float viewPolar = glm::radians(80.0f);
-static float viewDistance = 14.0f;
 static float mouseSensitivity = 0.002f;
 static double lastMouseX, lastMouseY;
 
 // Ignore the jump when GLFW recentres the cursor after switching fullscreen
 static bool skipMouseJump = false;
+
+// Mouse button is held outside the open menu
+static bool turningCamera = false;
 
 int main() {
 	// Initialise GLFW
@@ -89,6 +97,9 @@ int main() {
 	glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 	glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
 	glfwSetCursorPosCallback(window, cursor_callback);
+	glfwSetMouseButtonCallback(window, mouse_button_callback);
+	glfwSetScrollCallback(window, scroll_callback);
+	glfwSetCharCallback(window, char_callback);
 
 	// Load OpenGL functions, gladLoadGL returns the loaded version, 0 on error.
 	int version = gladLoadGL(glfwGetProcAddress);
@@ -102,6 +113,7 @@ int main() {
 
 	// HDR scene, SSAO and bloom
 	postProcess.initialize(windowWidth, windowHeight);
+	menu.initialize();
 
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_CULL_FACE);
@@ -137,6 +149,7 @@ int main() {
 	static double lastTime = glfwGetTime();
 	float fTime = 0.0f;			// Time for measuring fps
 	unsigned long frames = 0;
+	float fps = 0.0f;
 
 	// Main loop
 	do {
@@ -147,18 +160,32 @@ int main() {
 		moveDrone(deltaTime);
 		updateCamera();
 
-		// Rendering
-		projectionMatrix = glm::perspective(glm::radians(FoV), (float)windowWidth / windowHeight, zNear, zFar);
+		// Rendering, twice as far as the fog so everything visible fits
+		float zFar = 2.0f * settings.fogEnd();
+		projectionMatrix = glm::perspective(glm::radians(settings.fieldOfView), (float)windowWidth / windowHeight, zNear, zFar);
 		viewMatrix = glm::lookAt(eye_center, lookat, up);
 		glm::mat4 vp = projectionMatrix * viewMatrix;
 
-		terrain.update(eye_center);
-		boulders.update(eye_center);
-		lighting.cameraPosition = eye_center;
+		// Apply changes from the menu
+		if (menu.terrainChanged) {
+			terrain.clear();
+			boulders.clear();
+		}
+		if (menu.changed || menu.terrainChanged)
+			lighting.redrawShadowMaps();
+		menu.changed = false;
+		menu.terrainChanged = false;
+
+		// Making new terrain is slow, so wait until a slider is let go
+		if (!menu.draggingSlider) {
+			terrain.update(eye_center);
+			boulders.update(eye_center);
+		}
+		lighting.update(eye_center);
 
 		// Pass 1: depth from the sun, centred on the ground below the camera
 		glm::vec3 ground(eye_center.x, terrainHeight(eye_center.x, eye_center.z), eye_center.z);
-		for (int i = 0; i < SHADOW_CASCADES; ++i) {
+		for (int i = 0; i < SHADOW_CASCADES && settings.shadows == 1.0f; ++i) {
 			if (!lighting.beginShadowMap(i, ground))
 				continue;
 			terrain.renderDepth(lighting.lightMatrices[i]);
@@ -166,8 +193,10 @@ int main() {
 		}
 
 		// Drone shadow, drawn every frame
-		lighting.beginShadowMap(DRONE_SHADOW, drone.position);
-		drone.renderDepth(lighting.lightMatrices[DRONE_SHADOW]);
+		if (settings.shadows == 1.0f) {
+			lighting.beginShadowMap(DRONE_SHADOW, drone.position);
+			drone.renderDepth(lighting.lightMatrices[DRONE_SHADOW]);
+		}
 
 		// Pass 2: scene from the camera, into the HDR texture
 		postProcess.beginScene();
@@ -185,13 +214,14 @@ int main() {
 
 		// Pass 3: SSAO, bloom, tone mapping and gamma onto the screen
 		postProcess.render(projectionMatrix);
+		menu.render(windowWidth, windowHeight, fps);
 
 		// FPS tracking
 		// Count number of frames over a few seconds and take average
 		frames++;
 		fTime += deltaTime;
 		if (fTime > 2.0f) {
-			float fps = frames / fTime;
+			fps = frames / fTime;
 			frames = 0;
 			fTime = 0;
 
@@ -220,6 +250,7 @@ int main() {
 	drone.cleanup();
 	lighting.cleanup();
 	postProcess.cleanup();
+	menu.cleanup();
 
 	// Close OpenGL window and terminate GLFW
 	glfwTerminate();
@@ -256,12 +287,38 @@ static void toggleFullscreen() {
 	fullscreen = !fullscreen;
 }
 
-// Look around with mouse
+// Mouse position is not in pixels on some screens, such as a MacBook's
+static glm::vec2 mousePixel(double x, double y) {
+	int width, height;
+	glfwGetWindowSize(window, &width, &height);
+	return glm::vec2(x * windowWidth / width, y * windowHeight / height);
+}
+
+// Hide and lock mouse to turn the camera, or show it for the menu where it was before
+static void lockMouse(bool locked) {
+	glfwSetInputMode(window, GLFW_CURSOR, locked ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+	glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
+	if (!locked)
+		menu.mouseMoved(mousePixel(lastMouseX, lastMouseY));
+}
+
+static void toggleMenu() {
+	menu.toggle();
+	turningCamera = false;
+	lockMouse(!menu.visible);
+}
+
+// Look around with mouse, or use it in the menu
 static void cursor_callback(GLFWwindow *window, double xpos, double ypos) {
 	float dx = float(xpos - lastMouseX);
 	float dy = float(ypos - lastMouseY);
 	lastMouseX = xpos;
 	lastMouseY = ypos;
+
+	if (menu.visible && !turningCamera) {
+		menu.mouseMoved(mousePixel(xpos, ypos));
+		return;
+	}
 
 	if (skipMouseJump) {
 		skipMouseJump = false;
@@ -273,6 +330,35 @@ static void cursor_callback(GLFWwindow *window, double xpos, double ypos) {
 
 	// Stop camera from flipping over
 	viewPolar = glm::clamp(viewPolar, 0.05f, glm::pi<float>() - 0.05f);
+}
+
+static void mouse_button_callback(GLFWwindow *window, int button, int action, int mods) {
+	if (button != GLFW_MOUSE_BUTTON_LEFT)
+		return;
+
+	if (action == GLFW_PRESS) {
+		menu.mousePressed();
+
+		// Outside the menu, turn the camera until the button is let go
+		if (menu.visible && !menu.isMouseOver()) {
+			turningCamera = true;
+			lockMouse(true);
+		}
+	} else {
+		menu.mouseReleased();
+		if (turningCamera) {
+			turningCamera = false;
+			lockMouse(false);
+		}
+	}
+}
+
+static void scroll_callback(GLFWwindow *window, double xoffset, double yoffset) {
+	menu.mouseScrolled((float)yoffset);
+}
+
+static void char_callback(GLFWwindow *window, unsigned int letter) {
+	menu.letterTyped(letter);
 }
 
 // Move drone with keyboard
@@ -303,16 +389,28 @@ static void updateCamera() {
 	// Look just above the drone so it doesn't block the view
 	lookat = drone.position + up * 3.0f;
 
-	eye_center.x = lookat.x - viewDistance * sin(viewPolar) * cos(viewAzimuth);
-	eye_center.y = lookat.y + viewDistance * cos(viewPolar);
-	eye_center.z = lookat.z - viewDistance * sin(viewPolar) * sin(viewAzimuth);
+	eye_center.x = lookat.x - settings.cameraDistance * sin(viewPolar) * cos(viewAzimuth);
+	eye_center.y = lookat.y + settings.cameraDistance * cos(viewPolar);
+	eye_center.z = lookat.z - settings.cameraDistance * sin(viewPolar) * sin(viewAzimuth);
 }
 
 // Handle key presses
 static void key_callback(GLFWwindow *window, int key, int scancode, int action, int mode) {
+	if (key == GLFW_KEY_TAB && action == GLFW_PRESS)
+		toggleMenu();
+
+	// Holding a key repeats it
+	if (action != GLFW_RELEASE)
+		menu.keyPressed(key);
+
 	if (key == GLFW_KEY_F11 && action == GLFW_PRESS)
 		toggleFullscreen();
 
-	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-		glfwSetWindowShouldClose(window, GL_TRUE);
+	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+		// Only stop typing if a number is being typed
+		if (menu.typing)
+			menu.cancelTyping();
+		else
+			glfwSetWindowShouldClose(window, GL_TRUE);
+	}
 }

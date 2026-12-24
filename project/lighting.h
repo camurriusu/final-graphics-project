@@ -14,7 +14,6 @@ constexpr int SHADOW_MAPS = SHADOW_CASCADES + 1;
 // Sun, shadow maps, sky and fog, shared by everything in the scene
 struct Lighting {
 	glm::vec3 sunDirection;
-	glm::vec3 sunIntensity;
 	glm::vec3 cameraPosition;
 	GLuint skyTextureID;
 
@@ -23,8 +22,11 @@ struct Lighting {
 	GLuint depthTextures[SHADOW_MAPS];
 	glm::mat4 lightMatrices[SHADOW_MAPS];
 	glm::vec3 shadowCentres[SHADOW_MAPS];
+	int shadowSizes[SHADOW_MAPS];
 
 	void initialize(GLuint skyTexture);
+	void update(const glm::vec3 &position);
+	void redrawShadowMaps();
 	bool beginShadowMap(int map, const glm::vec3 &position);
 	void setUniforms(GLuint programID) const;
 	void cleanup() const;

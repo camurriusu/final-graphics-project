@@ -33,6 +33,7 @@ add_executable(final_project
 	project/boulder.cpp
 	project/drone.cpp
 	project/postprocess.cpp
+	project/menu.cpp
 	project/bloom.cpp
 	project/ssao.cpp
 	project/render/shader.cpp

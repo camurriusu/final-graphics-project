@@ -1,4 +1,5 @@
 #include "postprocess.h"
+#include "settings.h"
 #include <render/shader.h>
 #include <render/texture.h>
 
@@ -62,8 +63,10 @@ void PostProcess::render(const glm::mat4 &projectionMatrix) const {
 	glBindVertexArray(vertexArrayID);
 
 	glViewport(0, 0, width / 2, height / 2);
-	ssao.render(sceneDepthTexture, projectionMatrix);
-	bloom.render(sceneTexture);
+	if (settings.ssao == 1.0f)
+		ssao.render(sceneDepthTexture, projectionMatrix);
+	if (settings.bloom == 1.0f)
+		bloom.render(sceneTexture);
 
 	// Put everything together on the screen
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -71,6 +74,10 @@ void PostProcess::render(const glm::mat4 &projectionMatrix) const {
 	glUseProgram(programID);
 	const GLuint textures[3] = {sceneTexture, ssao.blurredTexture, bloom.textures[0]};
 	BindTextures(textures, 3);
+	SetUniform(programID, "ssaoAmount", settings.ssao);
+	SetUniform(programID, "bloomStrength", settings.bloom * settings.bloomStrength);
+	SetUniform(programID, "exposure", settings.exposure);
+	SetUniform(programID, "gamma", settings.gamma);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 
 	glBindVertexArray(0);
