@@ -33,6 +33,7 @@ add_executable(final_project
 	project/boulder.cpp
 	project/tower.cpp
 	project/xwing.cpp
+	project/raytracer.cpp
 	project/drone.cpp
 	project/postprocess.cpp
 	project/menu.cpp

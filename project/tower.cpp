@@ -16,10 +16,14 @@
 // Squares this much wider than the distance setting give that distance on average, measured
 static constexpr float SQUARE_SCALE = 1.2f;
 
-void Towers::initialize() {
+// Half the width of the model for each unit of height
+static constexpr float MODEL_RADIUS = 0.46f;
+
+void Towers::initialize(const GLuint snowTexture) {
+	snowTextureID = snowTexture;
 	model.initialize("../project/model/crumbling_watchtower/dec_crumbling_watchtower.gltf");
 
-	programID = LoadShadersFromFile("../project/shader/model.vert", "../project/shader/model.frag", "../project/shader/common.frag");
+	programID = LoadShadersFromFile("../project/shader/model.vert", "../project/shader/tower.frag", "../project/shader/common.frag");
 	if (programID == 0) std::cerr << "Failed to load shaders." << std::endl;
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelMatrixID = glGetUniformLocation(programID, "modelMatrix");
@@ -32,6 +36,7 @@ void Towers::initialize() {
 	glUseProgram(programID);
 	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
 	glUniform1i(glGetUniformLocation(programID, "normalMap"), 1);
+	glUniform1i(glGetUniformLocation(programID, "snowTexture"), 2);
 }
 
 // Check ground under the base, false if it is too steep or has ice
@@ -72,7 +77,14 @@ static Tower placeTower(const int squareX, const int squareZ, const float square
 		const float angle = random(gen) * 2.0f * glm::pi<float>();
 		tower.placed = true;
 		tower.position = glm::vec3(x, ground, z);
+
+		// Lean a little in a random direction, and sink so no side floats
+		const float tilt = glm::radians(random(gen) * settings.towerMaxTilt);
+		const float tiltSide = random(gen) * 2.0f * glm::pi<float>();
+		tower.position.y -= (sin(tilt) * MODEL_RADIUS + 0.02f) * settings.towerHeight;
+
 		tower.modelMatrix = glm::translate(glm::mat4(1.0f), tower.position);
+		tower.modelMatrix = glm::rotate(tower.modelMatrix, tilt, glm::vec3(cos(tiltSide), 0.0f, sin(tiltSide)));
 		tower.modelMatrix = glm::rotate(tower.modelMatrix, angle, glm::vec3(0.0f, 1.0f, 0.0f));
 		tower.modelMatrix = glm::scale(tower.modelMatrix, glm::vec3(settings.towerHeight / model.length));
 	}
@@ -107,13 +119,11 @@ void Towers::clear() {
 	squares.clear();
 }
 
-// Opposite corners of the box around a tower
-static glm::vec3 lowestCorner(const Tower &tower) {
-	return tower.position - glm::vec3(settings.towerHeight * 0.6f, 0.0f, settings.towerHeight * 0.6f);
-}
-
-static glm::vec3 highestCorner(const Tower &tower) {
-	return tower.position + glm::vec3(settings.towerHeight * 0.6f, settings.towerHeight, settings.towerHeight * 0.6f);
+// Whether a tower is inside the view of a camera or light matrix
+static bool isTowerVisible(const glm::mat4 &matrix, const Tower &tower) {
+	// Big enough for a leaning tower
+	const float size = settings.towerHeight * 1.2f;
+	return isBoxVisible(matrix, tower.position - size, tower.position + size);
 }
 
 void Towers::renderDepth(const glm::mat4 &lightMatrix) const {
@@ -121,7 +131,7 @@ void Towers::renderDepth(const glm::mat4 &lightMatrix) const {
 
 	for (const auto &square : squares) {
 		const Tower &tower = square.second;
-		if (!tower.placed || !isBoxVisible(lightMatrix, lowestCorner(tower), highestCorner(tower)))
+		if (!tower.placed || !isTowerVisible(lightMatrix, tower))
 			continue;
 
 		const glm::mat4 mvp = lightMatrix * tower.modelMatrix;
@@ -134,12 +144,13 @@ void Towers::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) con
 	glUseProgram(programID);
 
 	lighting.setUniforms(programID);
-	const GLuint textures[2] = {model.textureID, model.normalMapID};
-	BindTextures(textures, 2);
+	SetUniform(programID, "snowBrightness", settings.snowBrightness);
+	const GLuint textures[3] = {model.textureID, model.normalMapID, snowTextureID};
+	BindTextures(textures, 3);
 
 	for (const auto &square : squares) {
 		const Tower &tower = square.second;
-		if (!tower.placed || !isBoxVisible(cameraMatrix, lowestCorner(tower), highestCorner(tower)))
+		if (!tower.placed || !isTowerVisible(cameraMatrix, tower))
 			continue;
 
 		// There is no terrain to stand on behind the fog

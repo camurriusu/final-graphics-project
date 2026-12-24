@@ -6,6 +6,7 @@
 
 #include <map>
 #include <utility>
+#include <vector>
 
 #include "lighting.h"
 
@@ -18,6 +19,9 @@ constexpr int TERRAIN_TEXTURES = 11;
 
 // Position in textureIDs, also used on boulders
 constexpr int SNOW_TEXTURE = 2;
+
+// Height image of the rock, also used in reflections
+constexpr int ROCK_HEIGHT_TEXTURE = 10;
 
 float terrainHeight(float x, float z);
 float chunkDistance(int chunkX, int chunkZ, const glm::vec3 &cameraPosition);
@@ -33,6 +37,9 @@ struct TerrainChunk {
 	glm::vec3 lowest;
 	glm::vec3 highest;
 
+	// For ray tracing
+	std::vector<float> heights;
+
 	void initialize(int chunkX, int chunkZ, GLuint indexBufferID);
 	void draw(GLsizei indexCount) const;
 	void cleanup() const;
@@ -47,6 +54,11 @@ struct Terrain {
 
 	GLuint textureIDs[TERRAIN_TEXTURES];
 
+	// Heights of all chunks for ray tracing, from 0 to 1 times the scale
+	GLuint heightMapID;
+	int heightMapChunks;
+	float heightScale;
+
 	GLuint mvpMatrixID;
 	GLuint programID;
 
@@ -56,6 +68,8 @@ struct Terrain {
 	void initialize();
 	void update(const glm::vec3 &cameraPosition);
 	void clear();
+	void uploadHeights(int chunkX, int chunkZ, const TerrainChunk &chunk) const;
+	void setMaterialUniforms(GLuint programID) const;
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void cleanup();

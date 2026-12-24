@@ -2,11 +2,23 @@
 #define MODEL_H
 
 #include <glad/gl.h>
+#include <glm/glm.hpp>
 #include <tiny_gltf.h>
 
 #include <map>
+#include <vector>
 
 bool LoadModelFile(tinygltf::Model &model, const char *filename);
+
+// Copy of the mesh for ray tracing
+struct Triangle {
+	glm::vec3 positions[3];
+	glm::vec3 normals[3];
+	glm::vec2 uvs[3];
+
+	// Moves the triangle the most, for animated models
+	int joint;
+};
 
 // One mesh of a GLTF file, with its textures
 struct Model {
@@ -19,6 +31,8 @@ struct Model {
 	GLsizei indexCount;
 	GLenum indexType;
 	size_t indexOffset;
+
+	std::vector<Triangle> triangles;
 
 	// Longest side, used for scaling
 	float length;

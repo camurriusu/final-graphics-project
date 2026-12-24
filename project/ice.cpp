@@ -40,7 +40,7 @@ void Ice::initialize() {
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(index_buffer_data), index_buffer_data, GL_STATIC_DRAW);
 	glBindVertexArray(0);
 
-	programID = LoadShadersFromFile("../project/shader/ice.vert", "../project/shader/ice.frag", "../project/shader/common.frag");
+	programID = LoadShadersFromFile("../project/shader/ice.vert", "../project/shader/ice.frag", "../project/shader/common.frag", "../project/shader/trace.frag");
 	if (programID == 0) std::cerr << "Failed to load shaders." << std::endl;
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelOffsetID = glGetUniformLocation(programID, "modelOffset");
@@ -48,13 +48,15 @@ void Ice::initialize() {
 	LoadTextures(programID, TEXTURE_FILES, ICE_TEXTURES, textureIDs);
 }
 
-void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const {
+void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain, const RayTracer &rayTracer) const {
 	glUseProgram(programID);
 
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
 	lighting.setUniforms(programID);
 	BindTextures(textureIDs, ICE_TEXTURES);
-	SetUniform(programID, "tileSize", settings.iceTileSize);
+	rayTracer.setUniforms(programID, terrain);
+	SetUniform(programID, "rayTracing", settings.rayTracing);
+	SetUniform(programID, "iceTileSize", settings.iceTileSize);
 	SetUniform(programID, "iceBrightness", settings.iceBrightness);
 	SetUniform(programID, "frostBrightness", settings.frostBrightness);
 	SetUniform(programID, "frostPatchSize", settings.frostPatchSize);

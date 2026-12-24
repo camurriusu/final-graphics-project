@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 
 #include "lighting.h"
+#include "raytracer.h"
 #include "terrain.h"
 
 constexpr int ICE_TEXTURES = 4;
@@ -22,7 +23,7 @@ struct Ice {
 	GLuint programID;
 
 	void initialize();
-	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const;
+	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain, const RayTracer &rayTracer) const;
 	void cleanup() const;
 };
 

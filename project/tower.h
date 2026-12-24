@@ -20,6 +20,7 @@ struct Tower {
 
 struct Towers {
 	Model model;
+	GLuint snowTextureID;
 
 	// The world is split into big squares with up to one tower each
 	std::map<std::pair<int, int>, Tower> squares;
@@ -31,7 +32,7 @@ struct Towers {
 	GLuint depthProgramID;
 	GLuint depthMvpMatrixID;
 
-	void initialize();
+	void initialize(GLuint snowTexture);
 	void update(const glm::vec3 &cameraPosition);
 	void clear();
 	void renderDepth(const glm::mat4 &lightMatrix) const;

@@ -53,6 +53,9 @@ struct Settings {
 	float bloomThreshold = 2.0f;
 	float bloomPasses = 4.0f;
 
+	// Ray traced reflections on ice
+	float rayTracing = 1.0f;
+
 	// Terrain shape
 	float hillWidth = 300.0f;
 	float hillHeight = 150.0f;
@@ -89,6 +92,9 @@ struct Settings {
 	float towerHeight = 75.0f;
 	float towerDistance = 500.0f;
 	float towerMaxSlope = 0.15f;
+
+	// Degrees
+	float towerMaxTilt = 4.0f;
 
 	// Random places to try in each square before leaving it empty
 	float towerTries = 60.0f;

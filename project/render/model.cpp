@@ -6,7 +6,10 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <tiny_gltf.h>
 
+#include <glm/gtc/type_precision.hpp>
+
 #include <algorithm>
+#include <cstring>
 #include <iostream>
 
 #define BUFFER_OFFSET(i) ((char *)NULL + (i))
@@ -29,6 +32,48 @@ static GLuint LoadModelTexture(const tinygltf::Model &model, const int textureIn
 
 	const tinygltf::Image &image = model.images[model.textures[textureIndex].source];
 	return CreateTextureTileBox(image.image.data(), image.width, image.height, format, GL_RGBA);
+}
+
+// Read one value of a vertex attribute
+template <typename T>
+static T readAttribute(const tinygltf::Model &model, const tinygltf::Accessor &accessor, const size_t i) {
+	const tinygltf::BufferView &view = model.bufferViews[accessor.bufferView];
+	const size_t position = view.byteOffset + accessor.byteOffset + i * accessor.ByteStride(view);
+	T value;
+	std::memcpy(&value, &model.buffers[view.buffer].data[position], sizeof(T));
+	return value;
+}
+
+static std::vector<Triangle> readTriangles(const tinygltf::Model &model, const tinygltf::Primitive &primitive) {
+	const tinygltf::Accessor &indices = model.accessors[primitive.indices];
+	const tinygltf::Accessor &positions = model.accessors[primitive.attributes.at("POSITION")];
+	const tinygltf::Accessor &normals = model.accessors[primitive.attributes.at("NORMAL")];
+	const tinygltf::Accessor &uvs = model.accessors[primitive.attributes.at("TEXCOORD_0")];
+	const bool animated = primitive.attributes.count("JOINTS_0") > 0;
+
+	std::vector<Triangle> triangles(indices.count / 3);
+	for (size_t i = 0; i < triangles.size() * 3; ++i) {
+		const size_t index = indices.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT
+			? readAttribute<unsigned short>(model, indices, i) : readAttribute<unsigned int>(model, indices, i);
+
+		Triangle &triangle = triangles[i / 3];
+		triangle.positions[i % 3] = readAttribute<glm::vec3>(model, positions, index);
+		triangle.normals[i % 3] = readAttribute<glm::vec3>(model, normals, index);
+		triangle.uvs[i % 3] = readAttribute<glm::vec2>(model, uvs, index);
+
+		// Nearly all vertices follow one joint, so use the strongest one of the first corner
+		if (animated && i % 3 == 0) {
+			const glm::u16vec4 joints = readAttribute<glm::u16vec4>(model, model.accessors[primitive.attributes.at("JOINTS_0")], index);
+			const glm::vec4 weights = readAttribute<glm::vec4>(model, model.accessors[primitive.attributes.at("WEIGHTS_0")], index);
+			int strongest = 0;
+			for (int j = 1; j < 4; ++j) {
+				if (weights[j] > weights[strongest])
+					strongest = j;
+			}
+			triangle.joint = joints[strongest];
+		}
+	}
+	return triangles;
 }
 
 void Model::initialize(const char *filename) {
@@ -83,6 +128,7 @@ void Model::initialize(const tinygltf::Model &model, const int meshIndex) {
 	indexType = indexAccessor.componentType;
 	indexOffset = indexAccessor.byteOffset;
 	glBindVertexArray(0);
+	triangles = readTriangles(model, primitive);
 
 	// Find longest side
 	const tinygltf::Accessor &positions = model.accessors[primitive.attributes.at("POSITION")];

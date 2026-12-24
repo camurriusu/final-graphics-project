@@ -7,7 +7,18 @@
 #include <render/animation.h>
 #include <render/model.h>
 
+#include <vector>
+
 #include "lighting.h"
+
+// Width from claw to claw
+constexpr float DRONE_LENGTH = 6.0f;
+
+// One of the cones under the drone
+struct Flame {
+	bool blue;
+	glm::mat4 modelMatrix;
+};
 
 // Mech drone controlled by the player
 struct Drone {
@@ -46,6 +57,8 @@ struct Drone {
 
 	void initialize();
 	void update(float azimuth, const glm::vec3 &direction, bool boost, float deltaTime);
+	std::vector<Flame> placeFlames() const;
+	float currentFlameBrightness() const;
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void renderFlames(const glm::mat4 &cameraMatrix) const;

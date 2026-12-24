@@ -4,7 +4,7 @@
 #include <glad/gl.h>
 #include <string>
 
-GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_file_path, const char *common_file_path = nullptr);
+GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_file_path, const char *common_file_path = nullptr, const char *trace_file_path = nullptr);
 
 GLuint LoadShadersFromString(std::string VertexShaderCode, std::string FragmentShaderCode);
 

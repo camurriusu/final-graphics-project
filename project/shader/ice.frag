@@ -7,7 +7,8 @@ uniform sampler2D frostTexture;
 uniform sampler2D iceNormalMap;
 uniform sampler2D frostNormalMap;
 
-uniform float tileSize;
+uniform float rayTracing;
+uniform float iceTileSize;
 uniform float iceBrightness;
 uniform float frostBrightness;
 uniform float frostPatchSize;
@@ -19,7 +20,7 @@ uniform float shininess;
 
 void main() {
 	// Mix two sizes of texture to hide repetition
-	vec2 uv = worldPosition.xz / tileSize;
+	vec2 uv = worldPosition.xz / iceTileSize;
 	vec3 color = mix(texture(iceTexture, uv).rgb, texture(iceTexture, uv * 0.23).rgb, 0.5) * iceBrightness;
 
 	// Frost in patches with uneven edges
@@ -38,7 +39,7 @@ void main() {
 	float shadow = shadowAmount(worldPosition, vec3(0.0, 1.0, 0.0));
 	vec3 v = diffuseLight(color, n, shadow);
 
-	// Reflect more sky at shallow angles
+	// Reflect more at shallow angles
 	vec3 e = normalize(cameraPosition - worldPosition);
 	vec3 r = reflect(-e, n);
 	r.y = abs(r.y);
@@ -47,7 +48,8 @@ void main() {
 
 	// Frost is rough, so it reflects less
 	float smoothness = 1.0 - 0.8 * frostAmount;
-	v = mix(v, skyColor(r), fresnel * smoothness);
+	vec3 reflection = rayTracing == 1.0 ? traceColor(worldPosition, r, distance(cameraPosition, worldPosition)) : skyColor(r);
+	v = mix(v, reflection, fresnel * smoothness);
 
 	// Sun highlight (Blinn-Phong)
 	vec3 h = normalize(sunDirection + e);

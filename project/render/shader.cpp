@@ -18,11 +18,13 @@ static std::string ReadShaderFile(const char *path) {
 	return sstr.str();
 }
 
-GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_file_path, const char *common_file_path) {
+GLuint LoadShadersFromFile(const char *vertex_file_path, const char *fragment_file_path, const char *common_file_path, const char *trace_file_path) {
 	std::string VertexShaderCode = ReadShaderFile(vertex_file_path);
 	std::string FragmentShaderCode = ReadShaderFile(fragment_file_path);
 
 	// Put shared code before the fragment shader
+	if (trace_file_path)
+		FragmentShaderCode = ReadShaderFile(trace_file_path) + "\n" + FragmentShaderCode;
 	if (common_file_path)
 		FragmentShaderCode = ReadShaderFile(common_file_path) + "\n" + FragmentShaderCode;
 

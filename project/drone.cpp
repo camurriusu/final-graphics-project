@@ -9,9 +9,6 @@
 #include <cmath>
 #include <iostream>
 
-// Width from claw to claw
-static constexpr float DRONE_LENGTH = 6.0f;
-
 // Middle of the body above its position
 static constexpr float BODY_CENTRE = 2.2f;
 
@@ -158,29 +155,39 @@ void Drone::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) cons
 	model.draw();
 }
 
+// Where the animation puts each flame
+std::vector<Flame> Drone::placeFlames() const {
+	std::vector<Flame> flames;
+	for (size_t i = 0; i < animation.nodes.size(); ++i) {
+		const tinygltf::Node &node = animation.nodes[i];
+		if (node.mesh >= FLAME_MESH)
+			flames.push_back({node.name.find("ConeBleu") == 0, modelMatrix * animation.nodeTransforms[i]});
+	}
+	return flames;
+}
+
+// Brighter with more extra speed
+float Drone::currentFlameBrightness() const {
+	const float boostAmount = glm::length(boostVelocity) / BOOST_SPEED;
+	return glm::mix(settings.flameBrightness, settings.boostFlameBrightness, boostAmount);
+}
+
 // Transparent, so draw after everything solid
 void Drone::renderFlames(const glm::mat4 &cameraMatrix) const {
 	glUseProgram(flameProgramID);
-
-	// Brighter with more extra speed
-	const float boostAmount = glm::length(boostVelocity) / BOOST_SPEED;
-	glUniform1f(flameBrightnessID, glm::mix(settings.flameBrightness, settings.boostFlameBrightness, boostAmount));
+	glUniform1f(flameBrightnessID, currentFlameBrightness());
 
 	// Add light on top of the scene without hiding what is behind
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_ONE, GL_ONE);
 	glDepthMask(GL_FALSE);
 
-	for (size_t i = 0; i < animation.nodes.size(); ++i) {
-		const tinygltf::Node &node = animation.nodes[i];
-		if (node.mesh < FLAME_MESH)
-			continue;
-
-		const Model &cone = node.name.find("ConeBleu") == 0 ? blueFlame : flame;
+	for (const Flame &placed : placeFlames()) {
+		const Model &cone = placed.blue ? blueFlame : flame;
 		const GLuint textures[2] = {cone.textureID, cone.emissiveID};
 		BindTextures(textures, 2);
 
-		const glm::mat4 mvp = cameraMatrix * modelMatrix * animation.nodeTransforms[i];
+		const glm::mat4 mvp = cameraMatrix * placed.modelMatrix;
 		glUniformMatrix4fv(flameMvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
 		cone.draw();
 	}

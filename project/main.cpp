@@ -15,6 +15,7 @@
 #include "menu.h"
 #include "settings.h"
 #include "postprocess.h"
+#include "raytracer.h"
 
 #include <cmath>
 #include <iostream>
@@ -142,7 +143,7 @@ int main() {
 
 	// Towers
 	Towers towers{};
-	towers.initialize();
+	towers.initialize(terrain.textureIDs[SNOW_TEXTURE]);
 
 	// X-wing
 	XWing xwing{};
@@ -151,6 +152,10 @@ int main() {
 	// Drone
 	drone.initialize();
 	drone.position = glm::vec3(0.0f, terrainHeight(0.0f, 20.0f) + 10.0f, 20.0f);
+
+	// Ray tracing
+	RayTracer rayTracer{};
+	rayTracer.initialize(terrain, boulders, towers, drone, xwing);
 
 	// Camera setup
 	glm::mat4 viewMatrix, projectionMatrix;
@@ -195,6 +200,8 @@ int main() {
 			towers.update(eye_center);
 		}
 		lighting.update(eye_center);
+		if (settings.rayTracing == 1.0f)
+			rayTracer.update(boulders, towers, drone, xwing, eye_center);
 
 		// Pass 1: depth from the sun, centred on the ground below the camera
 		glm::vec3 ground(eye_center.x, terrainHeight(eye_center.x, eye_center.z), eye_center.z);
@@ -225,7 +232,7 @@ int main() {
 		towers.render(vp, lighting);
 		drone.render(vp, lighting);
 		xwing.render(vp, lighting);
-		ice.render(vp, lighting, terrain);
+		ice.render(vp, lighting, terrain, rayTracer);
 		drone.renderFlames(vp);
 
 		// Pass 3: SSAO, bloom, tone mapping and gamma onto the screen
@@ -266,6 +273,7 @@ int main() {
 	towers.cleanup();
 	xwing.cleanup();
 	drone.cleanup();
+	rayTracer.cleanup();
 	lighting.cleanup();
 	postProcess.cleanup();
 	menu.cleanup();

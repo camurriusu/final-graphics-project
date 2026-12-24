@@ -29,11 +29,6 @@ uniform sampler2D snowFloorNormalMap;
 uniform sampler2D gravelNormalMap;
 uniform sampler2D rockHeightMap;
 
-// Match the second rock and snow textures to the first ones
-const vec3 DARK_ROCK_TINT = vec3(1.1, 1.417, 1.95);
-const vec3 SNOW_FLOOR_TINT = vec3(2.59, 2.59, 2.864);
-const float SHORE_PATCH_SIZE = 8.0;
-const float ROCK_AVERAGE_HEIGHT = 0.58;
 
 // The 4 closest tiles, each with a random rotation and a weight to blend them
 vec2 uv, uvDx, uvDy;

@@ -26,6 +26,15 @@ uniform float fogColorHeight;
 
 const float PI = 3.14159265359;
 
+// Match the second rock and snow textures of the terrain to the first ones
+const vec3 DARK_ROCK_TINT = vec3(1.1, 1.417, 1.95);
+const vec3 SNOW_FLOOR_TINT = vec3(2.59, 2.59, 2.864);
+const float SHORE_PATCH_SIZE = 8.0;
+const float ROCK_AVERAGE_HEIGHT = 0.58;
+
+// Snow on boulders and towers
+const float SNOW_TILE_SIZE = 8.0;
+
 
 // Undo gamma and tone mapping, so the sky image matches the HDR scene
 vec3 toHDR(vec3 c) {
@@ -79,12 +88,16 @@ vec3 horizonFogColor(vec3 direction) {
 }
 
 // Linear fog beyond the view distance
-vec3 applyFog(vec3 v, vec3 position) {
-	vec3 toPoint = position - cameraPosition;
-	float fogAmount = clamp((length(toPoint) - fogDistance) / fogFade, 0.0, 1.0);
+vec3 addFog(vec3 v, vec3 direction, float distance) {
+	float fogAmount = clamp((distance - fogDistance) / fogFade, 0.0, 1.0);
 	if (fogAmount == 0.0)
 		return v;
-	return mix(v, horizonFogColor(toPoint), fogAmount);
+	return mix(v, horizonFogColor(direction), fogAmount);
+}
+
+vec3 applyFog(vec3 v, vec3 position) {
+	vec3 toPoint = position - cameraPosition;
+	return addFog(v, toPoint, length(toPoint));
 }
 
 // Compare depth with a shadow map, averaging 4 smoothed lookups to blur the edges
@@ -136,6 +149,13 @@ vec3 tiltNormal(vec3 normal, vec2 tilt, vec3 position, vec2 uv) {
 	vec3 bitangent = normalize(dx * uvDy.x - dy * uvDx.x) * side;
 
 	return normalize(normal + tangent * tilt.x + bitangent * tilt.y);
+}
+
+// Little snow on flattest tops
+vec3 addSnow(vec3 color, vec3 n, vec3 position, sampler2D snowTexture, float brightness) {
+	vec3 snow = texture(snowTexture, position.xz / SNOW_TILE_SIZE).rgb * brightness;
+	float snowAmount = smoothstep(0.88, 0.95, n.y + (snow.r - 0.8) * 0.3);
+	return mix(color, snow, snowAmount);
 }
 
 // Matte surface lit by the sun and the sky

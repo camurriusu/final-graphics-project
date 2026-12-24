@@ -51,7 +51,7 @@ float terrainHeight(float x, float z) {
 void TerrainChunk::initialize(const int chunkX, const int chunkZ, const GLuint indexBufferID) {
 	// Heights, with one extra point on each side for normals
 	constexpr int side = CHUNK_CELLS + 3;
-	std::vector<float> heights(side * side);
+	heights.resize(side * side);
 	for (int j = 0; j < side; ++j) {
 		for (int i = 0; i < side; ++i) {
 			const float x = chunkX * CHUNK_SIZE + (i - 1) * CELL_SIZE;
@@ -143,6 +143,13 @@ void Terrain::initialize() {
 	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
 
 	LoadTextures(programID, TEXTURE_FILES, TERRAIN_TEXTURES, textureIDs);
+
+	// Repeats, and gets its size in update
+	glGenTextures(1, &heightMapID);
+	glBindTexture(GL_TEXTURE_2D, heightMapID);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	heightMapChunks = 0;
 }
 
 // Distance from camera to closest point of a chunk
@@ -177,20 +184,14 @@ bool isBoxInFog(const glm::vec3 &cameraPosition, const glm::vec3 &lowest, const 
 	return glm::distance(cameraPosition, closest) > settings.fogEnd() && highest.y < cameraPosition.y - HORIZON_MARGIN * loadDistance();
 }
 
-// Create chunks within load distance in a circle and delete those outside it
+// Delete chunks outside the load distance and create those inside it, in a circle
 void Terrain::update(const glm::vec3 &cameraPosition) {
 	const int cameraX = static_cast<int>(std::floor(cameraPosition.x / CHUNK_SIZE));
 	const int cameraZ = static_cast<int>(std::floor(cameraPosition.z / CHUNK_SIZE));
 	const int rings = static_cast<int>(loadDistance() / CHUNK_SIZE) + 1;
+	heightScale = settings.hillHeight;
 
-	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
-		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
-			const std::pair<int, int> key(x, z);
-			if (chunkDistance(x, z, cameraPosition) < loadDistance() && chunks.count(key) == 0)
-				chunks[key].initialize(x, z, indexBufferID);
-		}
-	}
-
+	// Delete first, chunks out of range would share a place in the height map with new ones
 	for (auto it = chunks.begin(); it != chunks.end();) {
 		if (chunkDistance(it->first.first, it->first.second, cameraPosition) >= loadDistance()) {
 			it->second.cleanup();
@@ -199,6 +200,43 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 			++it;
 		}
 	}
+
+	// Make the height map fit all chunks in range
+	const int mapChunks = 2 * rings + 1;
+	if (mapChunks != heightMapChunks) {
+		heightMapChunks = mapChunks;
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, heightMapID);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_R16, mapChunks * CHUNK_CELLS, mapChunks * CHUNK_CELLS, 0, GL_RED, GL_FLOAT, NULL);
+		for (const auto &chunk : chunks)
+			uploadHeights(chunk.first.first, chunk.first.second, chunk.second);
+	}
+
+	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
+		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
+			const std::pair<int, int> key(x, z);
+			if (chunkDistance(x, z, cameraPosition) < loadDistance() && chunks.count(key) == 0) {
+				chunks[key].initialize(x, z, indexBufferID);
+				uploadHeights(x, z, chunks[key]);
+			}
+		}
+	}
+}
+
+// Copy heights of a chunk into its place in the height map, which repeats
+void Terrain::uploadHeights(const int chunkX, const int chunkZ, const TerrainChunk &chunk) const {
+	std::vector<float> scaled;
+	for (int j = 1; j <= CHUNK_CELLS; ++j) {
+		for (int i = 1; i <= CHUNK_CELLS; ++i)
+			scaled.push_back(heightScale == 0.0f ? 0.0f : chunk.heights[j * (CHUNK_CELLS + 3) + i] / heightScale);
+	}
+
+	// % gives negative results for negative numbers
+	const int x = (chunkX % heightMapChunks + heightMapChunks) % heightMapChunks;
+	const int z = (chunkZ % heightMapChunks + heightMapChunks) % heightMapChunks;
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, heightMapID);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, x * CHUNK_CELLS, z * CHUNK_CELLS, CHUNK_CELLS, CHUNK_CELLS, GL_RED, GL_FLOAT, scaled.data());
 }
 
 // Delete all chunks, update makes them again
@@ -218,12 +256,8 @@ void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
 	}
 }
 
-void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
-	glUseProgram(programID);
-
-	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
-	lighting.setUniforms(programID);
-	BindTextures(textureIDs, TERRAIN_TEXTURES);
+// Also used for reflections of the terrain, program must be in use
+void Terrain::setMaterialUniforms(const GLuint programID) const {
 	SetUniform(programID, "iceHeight", settings.iceHeight);
 	SetUniform(programID, "rockSteepness", settings.rockSteepness);
 	SetUniform(programID, "rockEdgeWidth", settings.rockEdgeWidth);
@@ -236,6 +270,15 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) co
 	SetUniform(programID, "rockPatchSize", settings.rockPatchSize);
 	SetUniform(programID, "snowPatchSize", settings.snowPatchSize);
 	SetUniform(programID, "shoreHeight", settings.shoreHeight);
+}
+
+void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
+	glUseProgram(programID);
+
+	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
+	lighting.setUniforms(programID);
+	BindTextures(textureIDs, TERRAIN_TEXTURES);
+	setMaterialUniforms(programID);
 
 	for (const auto &chunk : chunks) {
 		const glm::vec3 &lowest = chunk.second.lowest;
@@ -249,6 +292,7 @@ void Terrain::cleanup() {
 	clear();
 	glDeleteBuffers(1, &indexBufferID);
 	glDeleteTextures(TERRAIN_TEXTURES, textureIDs);
+	glDeleteTextures(1, &heightMapID);
 	glDeleteProgram(programID);
 	glDeleteProgram(depthProgramID);
 }
