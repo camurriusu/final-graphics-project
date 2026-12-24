@@ -141,7 +141,8 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) c
 
 	for (const auto &chunk : chunks) {
 		for (const Boulder &boulder : chunk.second) {
-			if (!isBoulderVisible(cameraMatrix, boulder))
+			const glm::vec3 position(boulder.modelMatrix[3]);
+			if (!isBoulderVisible(cameraMatrix, boulder) || isBoxInFog(lighting.cameraPosition, position - boulder.length, position + boulder.length))
 				continue;
 
 			const Model &model = models[boulder.model];

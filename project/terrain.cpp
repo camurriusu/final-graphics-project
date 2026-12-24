@@ -14,6 +14,9 @@ static constexpr int OCTAVES = 5;
 static constexpr float HILL_WIDTH = 300.0f;
 static constexpr float HILL_HEIGHT = 150.0f;
 
+// The sky fades into the fog colour this far below the camera at the edge of the terrain
+static constexpr float HORIZON_MARGIN = 30.0f;
+
 static const TextureFile TEXTURE_FILES[TERRAIN_TEXTURES] = {
 	{"rockTexture", "../project/textures/T_Stock_Black_Rock_2K/T_Stock_Black_Rock_2K_BaseColor.png", GL_SRGB},
 	{"darkRockTexture", "../project/textures/dark_rock_02_2k.gltf/textures/dark_rock_02_diff_2k.jpg", GL_SRGB},
@@ -98,6 +101,12 @@ void TerrainChunk::initialize(const int chunkX, const int chunkZ, const GLuint i
 	glBindVertexArray(0);
 }
 
+void TerrainChunk::draw(const GLsizei indexCount) const {
+	glBindVertexArray(vertexArrayID);
+	glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, (void*)0);
+	glBindVertexArray(0);
+}
+
 void TerrainChunk::cleanup() const {
 	glDeleteBuffers(1, &vertexBufferID);
 	glDeleteBuffers(1, &normalBufferID);
@@ -164,6 +173,12 @@ bool isBoxVisible(const glm::mat4 &matrix, const glm::vec3 &lowest, const glm::v
 	return true;
 }
 
+// Whether all of a box is behind full fog and below the horizon, where the sky has the same colour
+bool isBoxInFog(const glm::vec3 &cameraPosition, const glm::vec3 &lowest, const glm::vec3 &highest) {
+	const glm::vec3 closest = glm::clamp(cameraPosition, lowest, highest);
+	return glm::distance(cameraPosition, closest) > FOG_END && highest.y < cameraPosition.y - HORIZON_MARGIN;
+}
+
 // Create chunks within load distance in a circle and delete those outside it
 void Terrain::update(const glm::vec3 &cameraPosition) {
 	const int cameraX = static_cast<int>(std::floor(cameraPosition.x / CHUNK_SIZE));
@@ -188,22 +203,14 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 	}
 }
 
-// Draw only chunks inside the view of the matrix
-void Terrain::drawChunks(const glm::mat4 &matrix) const {
-	for (const auto &chunk : chunks) {
-		if (!isBoxVisible(matrix, chunk.second.lowest, chunk.second.highest))
-			continue;
-
-		glBindVertexArray(chunk.second.vertexArrayID);
-		glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, (void*)0);
-	}
-	glBindVertexArray(0);
-}
-
 void Terrain::renderDepth(const glm::mat4 &lightMatrix) const {
 	glUseProgram(depthProgramID);
 	glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &lightMatrix[0][0]);
-	drawChunks(lightMatrix);
+
+	for (const auto &chunk : chunks) {
+		if (isBoxVisible(lightMatrix, chunk.second.lowest, chunk.second.highest))
+			chunk.second.draw(indexCount);
+	}
 }
 
 void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
@@ -213,7 +220,12 @@ void Terrain::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) co
 	lighting.setUniforms(programID);
 	BindTextures(textureIDs, TERRAIN_TEXTURES);
 
-	drawChunks(cameraMatrix);
+	for (const auto &chunk : chunks) {
+		const glm::vec3 &lowest = chunk.second.lowest;
+		const glm::vec3 &highest = chunk.second.highest;
+		if (isBoxVisible(cameraMatrix, lowest, highest) && !isBoxInFog(lighting.cameraPosition, lowest, highest))
+			chunk.second.draw(indexCount);
+	}
 }
 
 void Terrain::cleanup() {

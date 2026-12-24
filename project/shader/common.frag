@@ -8,8 +8,8 @@ uniform vec3 cameraPosition;
 uniform sampler2D skyTexture;
 
 // Shadow mapping
-uniform sampler2D shadowMaps[2];
-uniform mat4 lightSpaceMatrices[2];
+uniform sampler2D shadowMaps[3];
+uniform mat4 lightSpaceMatrices[3];
 
 // Fog
 uniform float fogDistance;
@@ -19,9 +19,7 @@ const float PI = 3.14159265359;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 const float FOG_COLOR_HEIGHT = 0.1;
 
-// Far shadow map has bigger pixels, so it needs a bigger bias
-const float NEAR_SHADOW_BIAS = 1e-4;
-const float FAR_SHADOW_BIAS = 4e-4;
+const float SHADOW_BIAS = 1e-4;
 const float MAX_BIAS_SCALE = 20.0;
 
 // Undo gamma and tone mapping, so the sky image matches the HDR scene
@@ -55,16 +53,24 @@ vec3 horizonColor(vec2 d) {
 }
 
 // Blend horizon colours towards the sun, away from it and on both sides
-vec3 horizonFogColor(vec2 direction) {
+vec3 horizonFogColor(vec3 direction) {
 	vec2 sunSide = normalize(sunDirection.xz);
 	vec2 side = vec2(-sunSide.y, sunSide.x);
+	vec3 front = horizonColor(sunSide);
+	vec3 back = horizonColor(-sunSide);
+	vec3 left = horizonColor(side);
+	vec3 right = horizonColor(-side);
+
+	// Average of all sides when looking straight down
+	vec3 down = (front + back + left + right) / 4.0;
 
 	// Squared cosines add up to 1
 	direction = normalize(direction);
-	float a = dot(direction, sunSide);
-	float b = dot(direction, side);
-	return horizonColor(a > 0.0 ? sunSide : -sunSide) * a * a
-		+ horizonColor(b > 0.0 ? side : -side) * b * b;
+	float a = dot(direction.xz, sunSide);
+	float b = dot(direction.xz, side);
+	return (a > 0.0 ? front : back) * a * a
+		+ (b > 0.0 ? left : right) * b * b
+		+ down * direction.y * direction.y;
 }
 
 // Linear fog beyond the view distance
@@ -73,7 +79,7 @@ vec3 applyFog(vec3 v, vec3 position) {
 	float fogAmount = clamp((length(toPoint) - fogDistance) / fogFade, 0.0, 1.0);
 	if (fogAmount == 0.0)
 		return v;
-	return mix(v, horizonFogColor(toPoint.xz), fogAmount);
+	return mix(v, horizonFogColor(toPoint), fogAmount);
 }
 
 // Compare depth with a shadow map
@@ -86,15 +92,20 @@ float shadowTest(sampler2D shadowMap, vec3 proj, float bias) {
 float shadowAmount(vec3 position, vec3 normal) {
 	// Bias grows where sunlight grazes the surface, by the tangent of the angle
 	float cosTheta = max(dot(normal, sunDirection), 0.05);
-	float slope = clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
+	float bias = SHADOW_BIAS * clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
+
+	// Drone
+	vec3 droneProj = (lightSpaceMatrices[2] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
+	if (droneProj == clamp(droneProj, 0.0, 1.0) && shadowTest(shadowMaps[2], droneProj, bias) == 0.0)
+		return 0.0;
 
 	// Near map where it covers the point, otherwise far map
 	vec3 nearProj = (lightSpaceMatrices[0] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
 	if (nearProj == clamp(nearProj, 0.0, 1.0))
-		return shadowTest(shadowMaps[0], nearProj, NEAR_SHADOW_BIAS * slope);
+		return shadowTest(shadowMaps[0], nearProj, bias);
 
 	vec3 farProj = (lightSpaceMatrices[1] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
-	return shadowTest(shadowMaps[1], farProj, FAR_SHADOW_BIAS * slope);
+	return shadowTest(shadowMaps[1], farProj, bias);
 }
 
 // Lean a normal by the red and green of a normal map

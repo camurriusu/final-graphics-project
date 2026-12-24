@@ -9,5 +9,5 @@ void main() {
 
 	// Below the horizon, show the same colours as the fog
 	vec3 d = normalize(direction);
-	finalColor = mix(horizonFogColor(d.xz), color, smoothstep(-0.02, 0.0, d.y));
+	finalColor = mix(horizonFogColor(d), color, smoothstep(-0.02, 0.0, d.y));
 }

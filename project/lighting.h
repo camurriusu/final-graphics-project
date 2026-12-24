@@ -7,6 +7,10 @@
 // Near shadow map is detailed, far map covers until fog is full
 constexpr int SHADOW_CASCADES = 2;
 
+// The drone moves, so it has its own small shadow map after those
+constexpr int DRONE_SHADOW = SHADOW_CASCADES;
+constexpr int SHADOW_MAPS = SHADOW_CASCADES + 1;
+
 // Sun, shadow maps, sky and fog, shared by everything in the scene
 struct Lighting {
 	glm::vec3 sunDirection;
@@ -15,13 +19,13 @@ struct Lighting {
 	GLuint skyTextureID;
 
 	// Shadow mapping
-	GLuint depthFBOs[SHADOW_CASCADES];
-	GLuint depthTextures[SHADOW_CASCADES];
-	glm::mat4 lightMatrices[SHADOW_CASCADES];
-	glm::vec3 shadowCentres[SHADOW_CASCADES];
+	GLuint depthFBOs[SHADOW_MAPS];
+	GLuint depthTextures[SHADOW_MAPS];
+	glm::mat4 lightMatrices[SHADOW_MAPS];
+	glm::vec3 shadowCentres[SHADOW_MAPS];
 
 	void initialize(GLuint skyTexture);
-	bool beginShadowMap(int cascade);
+	bool beginShadowMap(int map, const glm::vec3 &position);
 	void setUniforms(GLuint programID) const;
 	void cleanup() const;
 };

@@ -5,18 +5,18 @@
 
 #include <cmath>
 
-static constexpr int SHADOW_MAP_SIZES[SHADOW_CASCADES] = {4096, 8192};
-static constexpr float SHADOW_HALF_SIZES[SHADOW_CASCADES] = {150.0f, FOG_END};
+static constexpr int SHADOW_MAP_SIZES[SHADOW_MAPS] = {4096, 8192, 1024};
+static constexpr float SHADOW_HALF_SIZES[SHADOW_MAPS] = {150.0f, FOG_END, 5.0f};
 
-// Far map is only redrawn after moving this far, since nothing in it is animated
-static constexpr float SHADOW_REDRAW_DISTANCES[SHADOW_CASCADES] = {0.0f, 20.0f};
+// Terrain and boulders never move, so their maps are only redrawn after moving this far
+static constexpr float SHADOW_REDRAW_DISTANCES[SHADOW_MAPS] = {20.0f, 20.0f, 0.0f};
 
 // Same depth range for all maps, so near map still sees hills far towards the sun
 static constexpr float HILL_HEIGHT_MARGIN = 200.0f;
 static constexpr float SHADOW_DEPTH = FOG_END + HILL_HEIGHT_MARGIN;
 
 // First texture unit used here, objects use the ones below
-static constexpr int FIRST_TEXTURE_UNIT = 13;
+static constexpr int FIRST_TEXTURE_UNIT = 12;
 
 void Lighting::initialize(const GLuint skyTexture) {
 	// Sun direction taken from skybox
@@ -25,9 +25,9 @@ void Lighting::initialize(const GLuint skyTexture) {
 	skyTextureID = skyTexture;
 
 	// Create depth texture and FBO for each shadow map
-	glGenTextures(SHADOW_CASCADES, depthTextures);
-	glGenFramebuffers(SHADOW_CASCADES, depthFBOs);
-	for (int i = 0; i < SHADOW_CASCADES; ++i) {
+	glGenTextures(SHADOW_MAPS, depthTextures);
+	glGenFramebuffers(SHADOW_MAPS, depthFBOs);
+	for (int i = 0; i < SHADOW_MAPS; ++i) {
 		// Far away, so every map is drawn in the first frame
 		shadowCentres[i] = glm::vec3(1e9f);
 
@@ -50,20 +50,19 @@ void Lighting::initialize(const GLuint skyTexture) {
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// Centre a shadow map on the camera, then draw depth into it. False if the last one can be kept
-bool Lighting::beginShadowMap(const int cascade) {
-	const glm::vec3 ground(cameraPosition.x, terrainHeight(cameraPosition.x, cameraPosition.z), cameraPosition.z);
-	if (glm::distance(ground, shadowCentres[cascade]) < SHADOW_REDRAW_DISTANCES[cascade])
+// Centre a shadow map on a position, then draw depth into it. False if the last one can be kept
+bool Lighting::beginShadowMap(const int map, const glm::vec3 &position) {
+	if (glm::distance(position, shadowCentres[map]) < SHADOW_REDRAW_DISTANCES[map])
 		return false;
-	shadowCentres[cascade] = ground;
+	shadowCentres[map] = position;
 
 	// Fixed direction so the view never rotates
 	const glm::mat4 lightView = glm::lookAt(sunDirection, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-	const glm::vec3 centre = glm::vec3(lightView * glm::vec4(ground, 1.0f));
+	const glm::vec3 centre = glm::vec3(lightView * glm::vec4(position, 1.0f));
 
 	// Snap to texels to stop flickering
-	const float halfSize = SHADOW_HALF_SIZES[cascade];
-	const float texel = 2.0f * halfSize / SHADOW_MAP_SIZES[cascade];
+	const float halfSize = SHADOW_HALF_SIZES[map];
+	const float texel = 2.0f * halfSize / SHADOW_MAP_SIZES[map];
 	const float x = std::floor(centre.x / texel) * texel;
 	const float y = std::floor(centre.y / texel) * texel;
 
@@ -71,10 +70,10 @@ bool Lighting::beginShadowMap(const int cascade) {
 		x - halfSize, x + halfSize,
 		y - halfSize, y + halfSize,
 		-centre.z - SHADOW_DEPTH, -centre.z + SHADOW_DEPTH);
-	lightMatrices[cascade] = lightProjection * lightView;
+	lightMatrices[map] = lightProjection * lightView;
 
-	glBindFramebuffer(GL_FRAMEBUFFER, depthFBOs[cascade]);
-	glViewport(0, 0, SHADOW_MAP_SIZES[cascade], SHADOW_MAP_SIZES[cascade]);
+	glBindFramebuffer(GL_FRAMEBUFFER, depthFBOs[map]);
+	glViewport(0, 0, SHADOW_MAP_SIZES[map], SHADOW_MAP_SIZES[map]);
 	glClear(GL_DEPTH_BUFFER_BIT);
 	return true;
 }
@@ -86,11 +85,11 @@ void Lighting::setUniforms(const GLuint programID) const {
 	glUniform3fv(glGetUniformLocation(programID, "cameraPosition"), 1, &cameraPosition[0]);
 	glUniform1f(glGetUniformLocation(programID, "fogDistance"), VIEW_DISTANCE);
 	glUniform1f(glGetUniformLocation(programID, "fogFade"), FOG_FADE);
-	glUniformMatrix4fv(glGetUniformLocation(programID, "lightSpaceMatrices"), SHADOW_CASCADES, GL_FALSE, &lightMatrices[0][0][0]);
+	glUniformMatrix4fv(glGetUniformLocation(programID, "lightSpaceMatrices"), SHADOW_MAPS, GL_FALSE, &lightMatrices[0][0][0]);
 
-	const char *samplerNames[3] = {"skyTexture", "shadowMaps[0]", "shadowMaps[1]"};
-	const GLuint textures[3] = {skyTextureID, depthTextures[0], depthTextures[1]};
-	for (int i = 0; i < 3; ++i) {
+	const char *samplerNames[4] = {"skyTexture", "shadowMaps[0]", "shadowMaps[1]", "shadowMaps[2]"};
+	const GLuint textures[4] = {skyTextureID, depthTextures[0], depthTextures[1], depthTextures[2]};
+	for (int i = 0; i < 4; ++i) {
 		glActiveTexture(GL_TEXTURE0 + FIRST_TEXTURE_UNIT + i);
 		glBindTexture(GL_TEXTURE_2D, textures[i]);
 		glUniform1i(glGetUniformLocation(programID, samplerNames[i]), FIRST_TEXTURE_UNIT + i);
@@ -98,6 +97,6 @@ void Lighting::setUniforms(const GLuint programID) const {
 }
 
 void Lighting::cleanup() const {
-	glDeleteFramebuffers(SHADOW_CASCADES, depthFBOs);
-	glDeleteTextures(SHADOW_CASCADES, depthTextures);
+	glDeleteFramebuffers(SHADOW_MAPS, depthFBOs);
+	glDeleteTextures(SHADOW_MAPS, depthTextures);
 }

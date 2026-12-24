@@ -33,6 +33,7 @@ constexpr int SNOW_TEXTURE = 2;
 float terrainHeight(float x, float z);
 float chunkDistance(int chunkX, int chunkZ, const glm::vec3 &cameraPosition);
 bool isBoxVisible(const glm::mat4 &matrix, const glm::vec3 &lowest, const glm::vec3 &highest);
+bool isBoxInFog(const glm::vec3 &cameraPosition, const glm::vec3 &lowest, const glm::vec3 &highest);
 
 struct TerrainChunk {
 	GLuint vertexArrayID;
@@ -44,6 +45,7 @@ struct TerrainChunk {
 	glm::vec3 highest;
 
 	void initialize(int chunkX, int chunkZ, GLuint indexBufferID);
+	void draw(GLsizei indexCount) const;
 	void cleanup() const;
 };
 
@@ -64,7 +66,6 @@ struct Terrain {
 
 	void initialize();
 	void update(const glm::vec3 &cameraPosition);
-	void drawChunks(const glm::mat4 &matrix) const;
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void cleanup();

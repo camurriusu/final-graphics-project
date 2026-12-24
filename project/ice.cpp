@@ -57,7 +57,7 @@ void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const 
 	// Draw ice under every loaded terrain chunk, so it never goes past the terrain
 	glBindVertexArray(vertexArrayID);
 	for (const auto &chunk : terrain.chunks) {
-		if (chunk.second.lowest.y >= ICE_HEIGHT)
+		if (chunk.second.lowest.y >= ICE_HEIGHT || isBoxInFog(lighting.cameraPosition, chunk.second.lowest, chunk.second.highest))
 			continue;
 
 		const glm::vec3 modelOffset(chunk.first.first * CHUNK_SIZE, ICE_HEIGHT, chunk.first.second * CHUNK_SIZE);

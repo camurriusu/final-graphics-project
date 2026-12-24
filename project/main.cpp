@@ -157,17 +157,18 @@ int main() {
 		boulders.update(eye_center);
 		lighting.cameraPosition = eye_center;
 
-		// Pass 1: depth from the sun
+		// Pass 1: depth from the sun, centred on the ground below the camera
+		glm::vec3 ground(eye_center.x, terrainHeight(eye_center.x, eye_center.z), eye_center.z);
 		for (int i = 0; i < SHADOW_CASCADES; ++i) {
-			if (!lighting.beginShadowMap(i))
+			if (!lighting.beginShadowMap(i, ground))
 				continue;
 			terrain.renderDepth(lighting.lightMatrices[i]);
 			boulders.renderDepth(lighting.lightMatrices[i]);
-
-			// Only in the near map, since the far one keeps old frames
-			if (i == 0)
-				drone.renderDepth(lighting.lightMatrices[i]);
 		}
+
+		// Drone shadow, drawn every frame
+		lighting.beginShadowMap(DRONE_SHADOW, drone.position);
+		drone.renderDepth(lighting.lightMatrices[DRONE_SHADOW]);
 
 		// Pass 2: scene from the camera, into the HDR texture
 		postProcess.beginScene();
