@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-static constexpr int SHADOW_MAP_SIZES[SHADOW_MAPS] = {4096, 8192, 1024};
+static constexpr int SHADOW_MAP_SIZES[SHADOW_MAPS] = {4096, 8192, 256};
 static constexpr float SHADOW_HALF_SIZES[SHADOW_MAPS] = {150.0f, FOG_END, 5.0f};
 
 // Terrain and boulders never move, so their maps are only redrawn after moving this far
@@ -33,8 +33,12 @@ void Lighting::initialize(const GLuint skyTexture) {
 
 		glBindTexture(GL_TEXTURE_2D, depthTextures[i]);
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, SHADOW_MAP_SIZES[i], SHADOW_MAP_SIZES[i], 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+		// Lookups return the depth comparison, smoothed between pixels
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
 		const GLfloat borderColor[] = {1.0f, 1.0f, 1.0f, 1.0f};

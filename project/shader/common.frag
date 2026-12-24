@@ -8,7 +8,7 @@ uniform vec3 cameraPosition;
 uniform sampler2D skyTexture;
 
 // Shadow mapping
-uniform sampler2D shadowMaps[3];
+uniform sampler2DShadow shadowMaps[3];
 uniform mat4 lightSpaceMatrices[3];
 
 // Fog
@@ -19,7 +19,9 @@ const float PI = 3.14159265359;
 const vec3 ambient = vec3(0.3, 0.35, 0.45);
 const float FOG_COLOR_HEIGHT = 0.1;
 
-const float SHADOW_BIAS = 1e-4;
+// Far shadow map has bigger pixels, so blurring it needs a bigger bias
+const float NEAR_SHADOW_BIAS = 1e-4;
+const float FAR_SHADOW_BIAS = 2e-4;
 const float MAX_BIAS_SCALE = 20.0;
 
 // Undo gamma and tone mapping, so the sky image matches the HDR scene
@@ -82,30 +84,36 @@ vec3 applyFog(vec3 v, vec3 position) {
 	return mix(v, horizonFogColor(toPoint), fogAmount);
 }
 
-// Compare depth with a shadow map
-float shadowTest(sampler2D shadowMap, vec3 proj, float bias) {
-	float existingDepth = texture(shadowMap, proj.xy).r;
-	return (proj.z >= existingDepth + bias) ? 0.0 : 1.0;
+// Compare depth with a shadow map, averaging 4 smoothed lookups to blur the edges
+float shadowTest(sampler2DShadow shadowMap, vec3 proj, float bias) {
+	vec2 texel = 1.0 / textureSize(shadowMap, 0);
+	float lit = 0.0;
+	for (int i = 0; i < 4; ++i) {
+		vec2 offset = vec2(i % 2, i / 2) - 0.5;
+		lit += texture(shadowMap, vec3(proj.xy + offset * texel, proj.z - bias));
+	}
+	return lit / 4.0;
 }
 
 // 0 in shadow, 1 in sunlight
 float shadowAmount(vec3 position, vec3 normal) {
 	// Bias grows where sunlight grazes the surface, by the tangent of the angle
 	float cosTheta = max(dot(normal, sunDirection), 0.05);
-	float bias = SHADOW_BIAS * clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
+	float slope = clamp(sqrt(1.0 - cosTheta * cosTheta) / cosTheta, 1.0, MAX_BIAS_SCALE);
 
 	// Drone
+	float droneLit = 1.0;
 	vec3 droneProj = (lightSpaceMatrices[2] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
-	if (droneProj == clamp(droneProj, 0.0, 1.0) && shadowTest(shadowMaps[2], droneProj, bias) == 0.0)
-		return 0.0;
+	if (droneProj == clamp(droneProj, 0.0, 1.0))
+		droneLit = shadowTest(shadowMaps[2], droneProj, NEAR_SHADOW_BIAS * slope);
 
 	// Near map where it covers the point, otherwise far map
 	vec3 nearProj = (lightSpaceMatrices[0] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
 	if (nearProj == clamp(nearProj, 0.0, 1.0))
-		return shadowTest(shadowMaps[0], nearProj, bias);
+		return min(droneLit, shadowTest(shadowMaps[0], nearProj, NEAR_SHADOW_BIAS * slope));
 
 	vec3 farProj = (lightSpaceMatrices[1] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
-	return shadowTest(shadowMaps[1], farProj, bias);
+	return min(droneLit, shadowTest(shadowMaps[1], farProj, FAR_SHADOW_BIAS * slope));
 }
 
 // Lean a normal by the red and green of a normal map
