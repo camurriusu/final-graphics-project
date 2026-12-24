@@ -31,6 +31,7 @@ add_executable(final_project
 	project/terrain.cpp
 	project/ice.cpp
 	project/boulder.cpp
+	project/tower.cpp
 	project/drone.cpp
 	project/postprocess.cpp
 	project/menu.cpp

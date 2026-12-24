@@ -9,6 +9,7 @@
 #include "terrain.h"
 #include "ice.h"
 #include "boulder.h"
+#include "tower.h"
 #include "drone.h"
 #include "menu.h"
 #include "settings.h"
@@ -138,6 +139,10 @@ int main() {
 	Boulders boulders{};
 	boulders.initialize(terrain.textureIDs[SNOW_TEXTURE]);
 
+	// Towers
+	Towers towers{};
+	towers.initialize();
+
 	// Drone
 	drone.initialize();
 	drone.position = glm::vec3(0.0f, terrainHeight(0.0f, 20.0f) + 10.0f, 20.0f);
@@ -170,6 +175,7 @@ int main() {
 		if (menu.terrainChanged) {
 			terrain.clear();
 			boulders.clear();
+			towers.clear();
 		}
 		if (menu.changed || menu.terrainChanged)
 			lighting.redrawShadowMaps();
@@ -180,6 +186,7 @@ int main() {
 		if (!menu.draggingSlider) {
 			terrain.update(eye_center);
 			boulders.update(eye_center);
+			towers.update(eye_center);
 		}
 		lighting.update(eye_center);
 
@@ -190,6 +197,7 @@ int main() {
 				continue;
 			terrain.renderDepth(lighting.lightMatrices[i]);
 			boulders.renderDepth(lighting.lightMatrices[i]);
+			towers.renderDepth(lighting.lightMatrices[i]);
 		}
 
 		// Drone shadow, drawn every frame
@@ -208,6 +216,7 @@ int main() {
 
 		terrain.render(vp, lighting);
 		boulders.render(vp, lighting);
+		towers.render(vp, lighting);
 		drone.render(vp, lighting);
 		ice.render(vp, lighting, terrain);
 		drone.renderFlames(vp);
@@ -247,6 +256,7 @@ int main() {
 	terrain.cleanup();
 	ice.cleanup();
 	boulders.cleanup();
+	towers.cleanup();
 	drone.cleanup();
 	lighting.cleanup();
 	postProcess.cleanup();

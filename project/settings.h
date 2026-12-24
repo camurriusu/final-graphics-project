@@ -85,6 +85,11 @@ struct Settings {
 	float boulderBrightness = 0.25f;
 	float boulderBumps = 1.5f;
 
+	// Towers
+	float towerHeight = 75.0f;
+	float towerDistance = 500.0f;
+	float towerMaxSlope = 0.15f;
+
 	// Ice
 	float iceTileSize = 24.0f;
 	float iceBrightness = 0.4f;

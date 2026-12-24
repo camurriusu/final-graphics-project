@@ -125,6 +125,10 @@ void Menu::initialize() {
 			{"Steepest ground", &settings.boulderMaxSlope, NUMBER, 0, 3, 0.1f, 0, ANY, true},
 			{"Brightness", &settings.boulderBrightness, NUMBER, 0, 2, 0.05f, 0, ANY},
 			{"Bumps", &settings.boulderBumps, NUMBER, 0, 10, 0.1f, -ANY, ANY}}},
+		{"Towers", false, {
+			{"Height", &settings.towerHeight, NUMBER, 5, 300, 5, 0.1f, ANY, true},
+			{"Average distance", &settings.towerDistance, NUMBER, 200, 2000, 50, 100, ANY, true},
+			{"Steepest ground", &settings.towerMaxSlope, NUMBER, 0, 1, 0.01f, 0, ANY, true}}},
 		{"Ice", false, {
 			{"Texture size", &settings.iceTileSize, NUMBER, 1, 100, 1, 0.01f, ANY},
 			{"Ice brightness", &settings.iceBrightness, NUMBER, 0, 3, 0.1f, 0, ANY},

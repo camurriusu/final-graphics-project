@@ -54,7 +54,7 @@ void Drone::initialize() {
 	spinStart = 0.0f;
 	spinAngle = 0.0f;
 
-	programID = LoadShadersFromFile("../project/shader/drone.vert", "../project/shader/drone.frag", "../project/shader/common.frag");
+	programID = LoadShadersFromFile("../project/shader/drone.vert", "../project/shader/model.frag", "../project/shader/common.frag");
 	if (programID == 0) std::cerr << "Failed to load shaders." << std::endl;
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelMatrixID = glGetUniformLocation(programID, "modelMatrix");
