@@ -5,8 +5,8 @@
 
 #include <cmath>
 
-static constexpr int SHADOW_MAP_SIZES[SHADOW_MAPS] = {4096, 8192, 256};
-static constexpr float SHADOW_HALF_SIZES[SHADOW_MAPS] = {150.0f, FOG_END, 5.0f};
+static constexpr int SHADOW_MAP_SIZES[SHADOW_MAPS] = {4096, 8192, 512};
+static constexpr float SHADOW_HALF_SIZES[SHADOW_MAPS] = {150.0f, FOG_END, 10.0f};
 
 // Terrain and boulders never move, so their maps are only redrawn after moving this far
 static constexpr float SHADOW_REDRAW_DISTANCES[SHADOW_MAPS] = {20.0f, 20.0f, 0.0f};

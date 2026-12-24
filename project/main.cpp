@@ -50,7 +50,6 @@ static PostProcess postProcess;
 static float viewAzimuth = glm::radians(-90.0f);
 static float viewPolar = glm::radians(80.0f);
 static float viewDistance = 14.0f;
-static float droneSpeed = 80.0f;
 static float mouseSensitivity = 0.002f;
 static double lastMouseX, lastMouseY;
 
@@ -292,9 +291,11 @@ static void moveDrone(float deltaTime) {
 	// Keep same speed diagonally
 	if (glm::length(direction) > 0.0f)
 		direction = glm::normalize(direction);
-	drone.position += direction * droneSpeed * deltaTime;
 
-	drone.update(viewAzimuth, direction, deltaTime);
+	// Boost only while moving
+	bool boost = glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS && direction != glm::vec3(0.0f);
+
+	drone.update(viewAzimuth, direction, boost, deltaTime);
 }
 
 // Follow the drone from behind

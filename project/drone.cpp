@@ -2,6 +2,7 @@
 #include <render/shader.h>
 #include <render/texture.h>
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <cmath>
@@ -10,10 +11,28 @@
 // Width from claw to claw
 static constexpr float DRONE_LENGTH = 6.0f;
 
-// Leaning when flying
-static const float MAX_LEAN = glm::radians(20.0f);
+// Middle of the body above its position
+static constexpr float BODY_CENTRE = 2.2f;
+
+// Extra speed is added while boosting
+static constexpr float SPEED = 80.0f;
+static constexpr float BOOST_SPEED = 120.0f;
+static constexpr float BOOST_FADE = 2.5f;
+
+// Leaning, the brake lean gets weaker as the extra speed fades
+static const float FLY_LEAN = glm::radians(45.0f);
+static const float BOOST_LEAN = glm::radians(80.0f);
+static const float BRAKE_LEAN = glm::radians(110.0f);
 static constexpr float LEAN_SPEED = 5.0f;
-static constexpr float LEAN_CENTRE = 2.2f;
+
+// Spin at the start of a boost
+static constexpr float SPINS = 2.0f;
+static constexpr float SPIN_DURATION = 2.0f;
+static constexpr float SPIN_RADIUS = 0.5f;
+static constexpr float SPIN_STOP_SPEED = 10.0f;
+
+static constexpr float FLAME_BRIGHTNESS = 2.0f;
+static constexpr float BOOST_FLAME_BRIGHTNESS = 8.0f;
 
 // Mesh numbers in the model file. All flames have the same shape, in two colours
 static constexpr int ROBOT_MESH = 0;
@@ -30,6 +49,11 @@ void Drone::initialize() {
 	animation.initialize(file);
 	animationTime = 0.0f;
 	lean = glm::vec3(0.0f);
+	boosting = false;
+	boostVelocity = glm::vec3(0.0f);
+	spinTime = 0.0f;
+	spinStart = 0.0f;
+	spinAngle = 0.0f;
 
 	programID = LoadShadersFromFile("../project/shader/drone.vert", "../project/shader/drone.frag", "../project/shader/common.frag");
 	if (programID == 0) std::cerr << "Failed to load shaders." << std::endl;
@@ -45,6 +69,7 @@ void Drone::initialize() {
 	flameProgramID = LoadShadersFromFile("../project/shader/model.vert", "../project/shader/flame.frag");
 	if (flameProgramID == 0) std::cerr << "Failed to load flame shaders." << std::endl;
 	flameMvpMatrixID = glGetUniformLocation(flameProgramID, "MVP");
+	flameBrightnessID = glGetUniformLocation(flameProgramID, "brightness");
 
 	// Texture units never change, so set them once
 	glUseProgram(programID);
@@ -56,29 +81,56 @@ void Drone::initialize() {
 	glUniform1i(glGetUniformLocation(flameProgramID, "emissiveTexture"), 1);
 }
 
-// Play animation and place the drone at its position, facing away from the camera
-void Drone::update(const float azimuth, const glm::vec3 &direction, const float deltaTime) {
+// Rotate around an axis through a point
+static glm::mat4 rotateAround(const glm::mat4 &matrix, const glm::vec3 &point, const float angle, const glm::vec3 &axis) {
+	return glm::translate(glm::rotate(glm::translate(matrix, point), angle, axis), -point);
+}
+
+// Move the drone and play its animations, facing away from the camera
+void Drone::update(const float azimuth, const glm::vec3 &direction, const bool boost, const float deltaTime) {
 	animationTime += deltaTime;
 	animation.update(animationTime);
 
-	// Ease towards the direction of flight, at the same speed for any frame rate
-	const glm::vec3 target(direction.x, 0.0f, direction.z);
-	lean = glm::mix(target, lean, std::exp(-LEAN_SPEED * deltaTime));
+	// Spin when a boost starts
+	spinTime += deltaTime;
+	if (boost && !boosting) {
+		spinTime = 0.0f;
+		spinStart = spinAngle;
+	}
+	boosting = boost;
+
+	// If the boost stops early, turn back the short way
+	const float fullTurn = 2.0f * glm::pi<float>();
+	if (boosting)
+		spinAngle = glm::mix(spinStart, SPINS * fullTurn, glm::smoothstep(0.0f, 1.0f, spinTime / SPIN_DURATION));
+	else
+		spinAngle = std::remainder(spinAngle, fullTurn) * std::exp(-SPIN_STOP_SPEED * deltaTime);
+
+	// Extra speed builds up while boosting, then fades. Same for any frame rate
+	const glm::vec3 boostTarget = boosting ? direction * BOOST_SPEED : glm::vec3(0.0f);
+	boostVelocity = glm::mix(boostTarget, boostVelocity, std::exp(-BOOST_FADE * deltaTime));
+	position += (direction * SPEED + boostVelocity) * deltaTime;
+
+	// Lean towards the direction of flight, and back while braking after a boost
+	glm::vec3 leanTarget = direction * (boosting ? BOOST_LEAN : FLY_LEAN);
+	if (!boosting)
+		leanTarget -= boostVelocity / BOOST_SPEED * BRAKE_LEAN;
+	leanTarget.y = 0.0f;
+	lean = glm::mix(leanTarget, lean, std::exp(-LEAN_SPEED * deltaTime));
 
 	modelMatrix = glm::translate(glm::mat4(1.0f), position);
 
-	// Tilt around the middle of the body
-	const float amount = glm::length(lean);
-	if (amount > 0.001f) {
-		const glm::vec3 centre(0.0f, LEAN_CENTRE, 0.0f);
-		const glm::vec3 axis = glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), lean / amount);
-		modelMatrix = glm::translate(modelMatrix, centre);
-		modelMatrix = glm::rotate(modelMatrix, MAX_LEAN * amount, axis);
-		modelMatrix = glm::translate(modelMatrix, -centre);
-	}
+	const glm::vec3 up(0.0f, 1.0f, 0.0f);
+	const float leanAngle = glm::length(lean);
+	if (leanAngle > 0.001f)
+		modelMatrix = rotateAround(modelMatrix, up * BODY_CENTRE, leanAngle, glm::cross(up, lean / leanAngle));
 
 	// The front of the model is at -z, which is an azimuth of -90 degrees
-	modelMatrix = glm::rotate(modelMatrix, -azimuth - glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+	modelMatrix = glm::rotate(modelMatrix, -azimuth - glm::radians(90.0f), up);
+
+	// Spin around a line beside the body and parallel to it, so all of the drone moves in the same circle
+	modelMatrix = rotateAround(modelMatrix, glm::vec3(0.0f, 0.0f, SPIN_RADIUS), spinAngle, up);
+
 	modelMatrix = glm::scale(modelMatrix, glm::vec3(DRONE_LENGTH / model.length));
 }
 
@@ -109,6 +161,10 @@ void Drone::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) cons
 // Transparent, so draw after everything solid
 void Drone::renderFlames(const glm::mat4 &cameraMatrix) const {
 	glUseProgram(flameProgramID);
+
+	// Brighter with more extra speed
+	const float boostAmount = glm::length(boostVelocity) / BOOST_SPEED;
+	glUniform1f(flameBrightnessID, glm::mix(FLAME_BRIGHTNESS, BOOST_FLAME_BRIGHTNESS, boostAmount));
 
 	// Add light on top of the scene without hiding what is behind
 	glEnable(GL_BLEND);

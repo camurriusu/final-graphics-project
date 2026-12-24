@@ -19,7 +19,15 @@ struct Drone {
 	float animationTime;
 
 	glm::vec3 position;
-	glm::vec3 lean;		// Direction, longer means more tilt
+	glm::vec3 lean;				// Direction, length is the angle
+
+	// Boost
+	bool boosting;
+	glm::vec3 boostVelocity;
+	float spinTime;
+	float spinStart;
+	float spinAngle;
+
 	glm::mat4 modelMatrix;
 
 	GLuint mvpMatrixID;
@@ -33,9 +41,10 @@ struct Drone {
 
 	GLuint flameProgramID;
 	GLuint flameMvpMatrixID;
+	GLuint flameBrightnessID;
 
 	void initialize();
-	void update(float azimuth, const glm::vec3 &direction, float deltaTime);
+	void update(float azimuth, const glm::vec3 &direction, bool boost, float deltaTime);
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void renderFlames(const glm::mat4 &cameraMatrix) const;
