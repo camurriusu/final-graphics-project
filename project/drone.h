@@ -4,6 +4,7 @@
 #include <glad/gl.h>
 #include <glm/glm.hpp>
 
+#include <render/animation.h>
 #include <render/model.h>
 
 #include "lighting.h"
@@ -11,21 +12,33 @@
 // Mech drone controlled by the player
 struct Drone {
 	Model model;
+	Model flame;
+	Model blueFlame;
+
+	Animation animation;
+	float animationTime;
 
 	glm::vec3 position;
+	glm::vec3 lean;		// Direction, longer means more tilt
 	glm::mat4 modelMatrix;
 
 	GLuint mvpMatrixID;
 	GLuint modelMatrixID;
+	GLuint jointMatricesID;
 	GLuint programID;
 
 	GLuint depthProgramID;
 	GLuint depthMvpMatrixID;
+	GLuint depthJointMatricesID;
+
+	GLuint flameProgramID;
+	GLuint flameMvpMatrixID;
 
 	void initialize();
-	void update(float azimuth);
+	void update(float azimuth, const glm::vec3 &direction, float deltaTime);
 	void renderDepth(const glm::mat4 &lightMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
+	void renderFlames(const glm::mat4 &cameraMatrix) const;
 	void cleanup() const;
 };
 

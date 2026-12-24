@@ -182,6 +182,7 @@ int main() {
 		boulders.render(vp, lighting);
 		drone.render(vp, lighting);
 		ice.render(vp, lighting, terrain);
+		drone.renderFlames(vp);
 
 		// Pass 3: SSAO, bloom, tone mapping and gamma onto the screen
 		postProcess.render(projectionMatrix);
@@ -290,9 +291,10 @@ static void moveDrone(float deltaTime) {
 
 	// Keep same speed diagonally
 	if (glm::length(direction) > 0.0f)
-		drone.position += glm::normalize(direction) * droneSpeed * deltaTime;
+		direction = glm::normalize(direction);
+	drone.position += direction * droneSpeed * deltaTime;
 
-	drone.update(viewAzimuth);
+	drone.update(viewAzimuth, direction, deltaTime);
 }
 
 // Follow the drone from behind

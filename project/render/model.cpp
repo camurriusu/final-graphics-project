@@ -11,22 +11,33 @@
 
 #define BUFFER_OFFSET(i) ((char *)NULL + (i))
 
+bool LoadModelFile(tinygltf::Model &model, const char *filename) {
+	tinygltf::TinyGLTF loader;
+	std::string err;
+	std::string warn;
+
+	const bool res = loader.LoadASCIIFromFile(&model, &err, &warn, filename);
+	if (!res)
+		std::cout << "Failed to load glTF: " << filename << " " << err << std::endl;
+	return res;
+}
+
 static GLuint LoadModelTexture(const tinygltf::Model &model, const int textureIndex, const GLint format) {
+	// Not every material has every texture
+	if (textureIndex == -1)
+		return 0;
+
 	const tinygltf::Image &image = model.images[model.textures[textureIndex].source];
 	return CreateTextureTileBox(image.image.data(), image.width, image.height, format, GL_RGBA);
 }
 
 void Model::initialize(const char *filename) {
 	tinygltf::Model model;
-	tinygltf::TinyGLTF loader;
-	std::string err;
-	std::string warn;
+	if (LoadModelFile(model, filename))
+		initialize(model, 0);
+}
 
-	if (!loader.LoadASCIIFromFile(&model, &err, &warn, filename)) {
-		std::cout << "Failed to load glTF: " << filename << " " << err << std::endl;
-		return;
-	}
-
+void Model::initialize(const tinygltf::Model &model, const int meshIndex) {
 	glGenVertexArrays(1, &vertexArrayID);
 	glBindVertexArray(vertexArrayID);
 
@@ -48,13 +59,15 @@ void Model::initialize(const char *filename) {
 	}
 
 	// Each mesh used here has one primitive
-	const tinygltf::Primitive &primitive = model.meshes[0].primitives[0];
+	const tinygltf::Primitive &primitive = model.meshes[meshIndex].primitives[0];
 
 	for (const auto &attrib : primitive.attributes) {
 		int vaa = -1;
 		if (attrib.first == "POSITION") vaa = 0;
 		if (attrib.first == "NORMAL") vaa = 1;
 		if (attrib.first == "TEXCOORD_0") vaa = 2;
+		if (attrib.first == "JOINTS_0") vaa = 3;
+		if (attrib.first == "WEIGHTS_0") vaa = 4;
 		if (vaa == -1) continue;
 
 		const tinygltf::Accessor &accessor = model.accessors[attrib.second];
@@ -68,6 +81,7 @@ void Model::initialize(const char *filename) {
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufferIDs[indexAccessor.bufferView]);
 	indexCount = (GLsizei)indexAccessor.count;
 	indexType = indexAccessor.componentType;
+	indexOffset = indexAccessor.byteOffset;
 	glBindVertexArray(0);
 
 	// Find longest side
@@ -84,13 +98,14 @@ void Model::initialize(const char *filename) {
 	if (extension != material.extensions.end())
 		colorTexture = extension->second.Get("diffuseTexture").Get("index").GetNumberAsInt();
 
-	textureID = LoadModelTexture(model, colorTexture, GL_SRGB);
+	textureID = LoadModelTexture(model, colorTexture, GL_SRGB_ALPHA);
 	normalMapID = LoadModelTexture(model, material.normalTexture.index, GL_RGB);
+	emissiveID = LoadModelTexture(model, material.emissiveTexture.index, GL_SRGB);
 }
 
 void Model::draw() const {
 	glBindVertexArray(vertexArrayID);
-	glDrawElements(GL_TRIANGLES, indexCount, indexType, (void*)0);
+	glDrawElements(GL_TRIANGLES, indexCount, indexType, BUFFER_OFFSET(indexOffset));
 	glBindVertexArray(0);
 }
 
@@ -100,4 +115,5 @@ void Model::cleanup() const {
 	glDeleteVertexArrays(1, &vertexArrayID);
 	glDeleteTextures(1, &textureID);
 	glDeleteTextures(1, &normalMapID);
+	glDeleteTextures(1, &emissiveID);
 }

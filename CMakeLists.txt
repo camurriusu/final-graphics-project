@@ -38,6 +38,7 @@ add_executable(final_project
 	project/render/shader.cpp
 	project/render/texture.cpp
 	project/render/model.cpp
+	project/render/animation.cpp
 )
 target_link_libraries(final_project
 	${OPENGL_LIBRARY}
