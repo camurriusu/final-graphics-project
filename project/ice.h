@@ -22,7 +22,13 @@ struct Ice {
 	GLuint modelOffsetID;
 	GLuint programID;
 
+	GLuint depthProgramID;
+	GLuint depthMvpMatrixID;
+	GLuint depthModelOffsetID;
+
 	void initialize();
+	void renderDepth(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const;
+	void drawSquares(GLuint offsetID, const Lighting &lighting, const Terrain &terrain) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain, const RayTracer &rayTracer) const;
 	void cleanup() const;
 };

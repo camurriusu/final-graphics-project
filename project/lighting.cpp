@@ -10,7 +10,7 @@
 static constexpr float DEPTH_MARGIN = 50.0f;
 
 // First texture unit used here, objects use the ones below
-static constexpr int FIRST_TEXTURE_UNIT = 12;
+static constexpr int FIRST_TEXTURE_UNIT = 11;
 
 void Lighting::initialize(const GLuint skyTexture) {
 	skyTextureID = skyTexture;
@@ -113,14 +113,15 @@ void Lighting::setUniforms(const GLuint programID) const {
 	glUniformMatrix4fv(glGetUniformLocation(programID, "lightSpaceMatrices"), SHADOW_MAPS, GL_FALSE, &lightMatrices[0][0][0]);
 
 	SetUniform(programID, "shadowsOn", settings.shadows);
+	SetUniform(programID, "tracedShadows", settings.shadows * settings.tracedShadows);
 	SetUniform(programID, "nearShadowBias", settings.nearShadowBias);
 	SetUniform(programID, "farShadowBias", settings.farShadowBias);
 	SetUniform(programID, "maxBiasScale", settings.maxBiasScale);
 	SetUniform(programID, "shadowBlur", settings.shadowBlur);
 
-	const char *samplerNames[4] = {"skyTexture", "shadowMaps[0]", "shadowMaps[1]", "shadowMaps[2]"};
-	const GLuint textures[4] = {skyTextureID, depthTextures[0], depthTextures[1], depthTextures[2]};
-	for (int i = 0; i < 4; ++i) {
+	const char *samplerNames[5] = {"softShadowTexture", "skyTexture", "shadowMaps[0]", "shadowMaps[1]", "shadowMaps[2]"};
+	const GLuint textures[5] = {softShadowTextureID, skyTextureID, depthTextures[0], depthTextures[1], depthTextures[2]};
+	for (int i = 0; i < 5; ++i) {
 		glActiveTexture(GL_TEXTURE0 + FIRST_TEXTURE_UNIT + i);
 		glBindTexture(GL_TEXTURE_2D, textures[i]);
 		glUniform1i(glGetUniformLocation(programID, samplerNames[i]), FIRST_TEXTURE_UNIT + i);

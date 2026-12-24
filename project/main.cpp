@@ -16,6 +16,7 @@
 #include "settings.h"
 #include "postprocess.h"
 #include "raytracer.h"
+#include "softshadows.h"
 
 #include <cmath>
 #include <iostream>
@@ -51,6 +52,7 @@ static Drone drone;
 
 // Global so it can be resized with the window
 static PostProcess postProcess;
+static SoftShadows softShadows;
 
 // Graphics settings
 static Menu menu;
@@ -116,6 +118,7 @@ int main() {
 
 	// HDR scene, SSAO and bloom
 	postProcess.initialize(windowWidth, windowHeight);
+	softShadows.initialize(windowWidth, windowHeight);
 	menu.initialize();
 
 	glEnable(GL_DEPTH_TEST);
@@ -200,12 +203,16 @@ int main() {
 			towers.update(eye_center);
 		}
 		lighting.update(eye_center);
-		if (settings.rayTracing == 1.0f)
+		const bool traceShadows = settings.shadows == 1.0f && settings.tracedShadows == 1.0f;
+		if (settings.tracedReflections == 1.0f || traceShadows)
 			rayTracer.update(boulders, towers, drone, xwing, eye_center);
+
+		// Nothing reads the shadow maps if shadows are ray traced and reflections are off
+		const bool useShadowMaps = settings.shadows == 1.0f && (!traceShadows || settings.tracedReflections == 1.0f);
 
 		// Pass 1: depth from the sun, centred on the ground below the camera
 		glm::vec3 ground(eye_center.x, terrainHeight(eye_center.x, eye_center.z), eye_center.z);
-		for (int i = 0; i < SHADOW_CASCADES && settings.shadows == 1.0f; ++i) {
+		for (int i = 0; i < SHADOW_CASCADES && useShadowMaps; ++i) {
 			if (!lighting.beginShadowMap(i, ground))
 				continue;
 			terrain.renderDepth(lighting.lightMatrices[i]);
@@ -214,12 +221,26 @@ int main() {
 		}
 
 		// Drone shadow, drawn every frame
-		if (settings.shadows == 1.0f) {
+		if (useShadowMaps) {
 			lighting.beginShadowMap(DRONE_SHADOW, drone.position);
 			drone.renderDepth(lighting.lightMatrices[DRONE_SHADOW]);
 		}
 
-		// Pass 2: scene from the camera, into the HDR texture
+		lighting.softShadowTextureID = softShadows.blurredTexture;
+
+		// Pass 2: depth from the camera, then trace rays from every pixel to the sun
+		if (traceShadows) {
+			postProcess.beginScene();
+			terrain.renderDepth(vp);
+			boulders.renderDepth(vp);
+			towers.renderDepth(vp);
+			drone.renderDepth(vp);
+			xwing.renderDepth(vp);
+			ice.renderDepth(vp, lighting, terrain);
+			softShadows.render(postProcess.sceneDepthTexture, projectionMatrix, viewMatrix, lighting, rayTracer, terrain);
+		}
+
+		// Pass 3: scene from the camera, into the HDR texture
 		postProcess.beginScene();
 
 		glm::mat4 skyVP = projectionMatrix * glm::mat4(glm::mat3(viewMatrix));
@@ -235,7 +256,7 @@ int main() {
 		ice.render(vp, lighting, terrain, rayTracer);
 		drone.renderFlames(vp);
 
-		// Pass 3: SSAO, bloom, tone mapping and gamma onto the screen
+		// Pass 4: SSAO, bloom, tone mapping and gamma onto the screen
 		postProcess.render(projectionMatrix);
 		menu.render(windowWidth, windowHeight, fps);
 
@@ -276,6 +297,7 @@ int main() {
 	rayTracer.cleanup();
 	lighting.cleanup();
 	postProcess.cleanup();
+	softShadows.cleanup();
 	menu.cleanup();
 
 	// Close OpenGL window and terminate GLFW
@@ -293,6 +315,7 @@ static void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 	windowWidth = width;
 	windowHeight = height;
 	postProcess.resize(width, height);
+	softShadows.resize(width, height);
 }
 
 // Switch between fullscreen and windowed

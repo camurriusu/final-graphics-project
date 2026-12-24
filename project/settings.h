@@ -53,8 +53,11 @@ struct Settings {
 	float bloomThreshold = 2.0f;
 	float bloomPasses = 4.0f;
 
-	// Ray traced reflections on ice
-	float rayTracing = 1.0f;
+	// Ray tracing, sun radius in degrees
+	float tracedReflections = 1.0f;
+	float tracedShadows = 1.0f;
+	float sunRadius = 0.3f;
+	float shadowRays = 1.0f;
 
 	// Terrain shape
 	float hillWidth = 300.0f;

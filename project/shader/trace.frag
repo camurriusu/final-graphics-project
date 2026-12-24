@@ -38,6 +38,9 @@ const float MISS = 1e9;
 // Angle covered by one pixel, for picking the mipmap
 const float PIXEL_ANGLE = 0.001;
 
+// Stop at the first model hit, shadows don't need the closest one
+bool anyHit = false;
+
 // Closest thing hit so far
 struct Hit {
 	float distance;
@@ -136,7 +139,7 @@ void traceModel(int instance, vec3 origin, vec3 direction, inout Hit hit) {
 	int stack[24];
 	stack[0] = int(readData(sceneData, instance + 3).x);
 	int size = 1;
-	while (size > 0) {
+	while (size > 0 && !(anyHit && hit.instance != -1)) {
 		int node = stack[--size];
 		vec4 lowest = readData(modelData, node);
 		vec4 highest = readData(modelData, node + 1);
@@ -163,7 +166,7 @@ void traceModels(vec3 origin, vec3 direction, inout Hit hit) {
 	int stack[24];
 	stack[0] = sceneRoot;
 	int size = 1;
-	while (size > 0) {
+	while (size > 0 && !(anyHit && hit.instance != -1)) {
 		int node = stack[--size];
 		vec4 lowest = readData(sceneData, node);
 		vec4 highest = readData(sceneData, node + 1);
@@ -180,6 +183,21 @@ void traceModels(vec3 origin, vec3 direction, inout Hit hit) {
 			traceModel(first, origin, direction, hit);
 		}
 	}
+}
+
+// Whether anything is between a point and the sun, travelled is the distance from the camera to the point
+bool isBlocked(vec3 origin, vec3 direction, float travelled) {
+	// Terrain is only loaded up to where fog is full
+	float furthest = fogDistance + fogFade - travelled;
+
+	// Raised a little, since the height map is slightly different from the triangles
+	if (traceTerrain(origin + vec3(0.0, 0.2, 0.0), direction, furthest) < furthest)
+		return true;
+
+	anyHit = true;
+	Hit hit = Hit(furthest, -1, 0, vec2(0.0));
+	traceModels(origin, direction, hit);
+	return hit.instance != -1;
 }
 
 // ---- Colours ----
@@ -294,6 +312,6 @@ vec3 traceColor(vec3 origin, vec3 direction, float travelled) {
 	vec3 normal;
 	vec3 color = hit.instance == -1 ? terrainColor(position, normal, distance) : modelColor(hit, normal, distance);
 
-	vec3 v = diffuseLight(color, normal, shadowAmount(position, normal));
+	vec3 v = diffuseLight(color, normal, mapShadow(position, normal));
 	return addFog(v, direction, distance) + flames;
 }

@@ -97,7 +97,10 @@ void Menu::initialize() {
 			{"Brightness threshold", &settings.bloomThreshold, NUMBER, 0, 10, 0.1f, 0, ANY},
 			{"Blur iterations", &settings.bloomPasses, NUMBER, 0, 10, 1, 0, 30}}},
 		{"Ray tracing", false, {
-			{"Ice reflections", &settings.rayTracing, SWITCH, 0, 1, 1, 0, 1}}},
+			{"Ice reflections", &settings.tracedReflections, SWITCH, 0, 1, 1, 0, 1},
+			{"Soft shadows", &settings.tracedShadows, SWITCH, 0, 1, 1, 0, 1},
+			{"Sun radius (deg)", &settings.sunRadius, NUMBER, 0, 5, 0.1f, 0, 45},
+			{"Shadow rays per pixel", &settings.shadowRays, NUMBER, 1, 8, 1, 1, 64}}},
 		{"Terrain generation", false, {
 			{"Base noise scale", &settings.hillWidth, NUMBER, 100, 1000, 10, 1, ANY, true},
 			{"Max hill height", &settings.hillHeight, NUMBER, 0, 400, 10, -ANY, ANY, true},

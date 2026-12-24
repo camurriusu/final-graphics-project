@@ -11,7 +11,7 @@ static constexpr int DATA_WIDTH = 1024;
 // Size of each layer in the texture array
 static constexpr int COLOR_SIZE = 1024;
 
-// First texture unit used here, ice uses the ones below and lighting the ones from 12
+// First texture unit used here, ice uses the ones below and lighting the ones from 11
 static constexpr int FIRST_TEXTURE_UNIT = 4;
 
 // Pixels for each triangle and each placed model

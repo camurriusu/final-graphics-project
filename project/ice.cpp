@@ -45,7 +45,19 @@ void Ice::initialize() {
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelOffsetID = glGetUniformLocation(programID, "modelOffset");
 
+	depthProgramID = LoadShadersFromFile("../project/shader/ice.vert", "../project/shader/depth.frag");
+	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
+	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
+	depthModelOffsetID = glGetUniformLocation(depthProgramID, "modelOffset");
+
 	LoadTextures(programID, TEXTURE_FILES, ICE_TEXTURES, textureIDs);
+}
+
+// Depth only, for soft shadows
+void Ice::renderDepth(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain) const {
+	glUseProgram(depthProgramID);
+	glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &cameraMatrix[0][0]);
+	drawSquares(depthModelOffsetID, lighting, terrain);
 }
 
 void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const Terrain &terrain, const RayTracer &rayTracer) const {
@@ -55,7 +67,7 @@ void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const 
 	lighting.setUniforms(programID);
 	BindTextures(textureIDs, ICE_TEXTURES);
 	rayTracer.setUniforms(programID, terrain);
-	SetUniform(programID, "rayTracing", settings.rayTracing);
+	SetUniform(programID, "rayTracing", settings.tracedReflections);
 	SetUniform(programID, "iceTileSize", settings.iceTileSize);
 	SetUniform(programID, "iceBrightness", settings.iceBrightness);
 	SetUniform(programID, "frostBrightness", settings.frostBrightness);
@@ -66,14 +78,18 @@ void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const 
 	SetUniform(programID, "highlightStrength", settings.iceHighlight);
 	SetUniform(programID, "shininess", settings.iceShininess);
 
-	// Draw ice under every loaded terrain chunk, so it never goes past the terrain
+	drawSquares(modelOffsetID, lighting, terrain);
+}
+
+// Draw ice under every loaded terrain chunk, so it never goes past the terrain
+void Ice::drawSquares(const GLuint offsetID, const Lighting &lighting, const Terrain &terrain) const {
 	glBindVertexArray(vertexArrayID);
 	for (const auto &chunk : terrain.chunks) {
 		if (chunk.second.lowest.y >= settings.iceHeight || isBoxInFog(lighting.cameraPosition, chunk.second.lowest, chunk.second.highest))
 			continue;
 
 		const glm::vec3 modelOffset(chunk.first.first * CHUNK_SIZE, settings.iceHeight, chunk.first.second * CHUNK_SIZE);
-		glUniform3fv(modelOffsetID, 1, &modelOffset[0]);
+		glUniform3fv(offsetID, 1, &modelOffset[0]);
 		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, (void*)0);
 	}
 	glBindVertexArray(0);
@@ -85,4 +101,5 @@ void Ice::cleanup() const {
 	glDeleteVertexArrays(1, &vertexArrayID);
 	glDeleteTextures(ICE_TEXTURES, textureIDs);
 	glDeleteProgram(programID);
+	glDeleteProgram(depthProgramID);
 }

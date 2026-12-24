@@ -17,6 +17,9 @@ struct Lighting {
 	glm::vec3 cameraPosition;
 	GLuint skyTextureID;
 
+	// Ray traced shadows of every pixel on the screen
+	GLuint softShadowTextureID;
+
 	// Shadow mapping
 	GLuint depthFBOs[SHADOW_MAPS];
 	GLuint depthTextures[SHADOW_MAPS];

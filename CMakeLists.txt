@@ -34,6 +34,7 @@ add_executable(final_project
 	project/tower.cpp
 	project/xwing.cpp
 	project/raytracer.cpp
+	project/softshadows.cpp
 	project/drone.cpp
 	project/postprocess.cpp
 	project/menu.cpp

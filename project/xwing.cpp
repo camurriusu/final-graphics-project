@@ -31,6 +31,10 @@ void XWing::initialize() {
 	mvpMatrixID = glGetUniformLocation(programID, "MVP");
 	modelMatrixID = glGetUniformLocation(programID, "modelMatrix");
 
+	depthProgramID = LoadShadersFromFile("../project/shader/depth.vert", "../project/shader/depth.frag");
+	if (depthProgramID == 0) std::cerr << "Failed to load depth shaders." << std::endl;
+	depthMvpMatrixID = glGetUniformLocation(depthProgramID, "MVP");
+
 	// Texture units never change, so set them once
 	glUseProgram(programID);
 	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
@@ -91,6 +95,17 @@ void XWing::update(const Drone &drone, const float azimuth, const float deltaTim
 	modelMatrix = glm::scale(modelMatrix, glm::vec3(settings.xwingLength / model.length));
 }
 
+// Depth only, for soft shadows
+void XWing::renderDepth(const glm::mat4 &cameraMatrix) const {
+	if (!flying)
+		return;
+
+	glUseProgram(depthProgramID);
+	const glm::mat4 mvp = cameraMatrix * modelMatrix;
+	glUniformMatrix4fv(depthMvpMatrixID, 1, GL_FALSE, &mvp[0][0]);
+	model.draw();
+}
+
 void XWing::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const {
 	if (!flying)
 		return;
@@ -110,4 +125,5 @@ void XWing::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) cons
 void XWing::cleanup() const {
 	model.cleanup();
 	glDeleteProgram(programID);
+	glDeleteProgram(depthProgramID);
 }

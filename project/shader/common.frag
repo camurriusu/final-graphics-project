@@ -14,6 +14,10 @@ uniform mat4 lightSpaceMatrices[3];
 uniform float shadowsOn;
 uniform float shadowBlur;
 
+// Ray traced shadows, for each pixel of the screen
+uniform sampler2D softShadowTexture;
+uniform float tracedShadows;
+
 // Far shadow map has bigger pixels, so blurring it needs a bigger bias
 uniform float nearShadowBias;
 uniform float farShadowBias;
@@ -112,7 +116,7 @@ float shadowTest(sampler2DShadow shadowMap, vec3 proj, float bias) {
 }
 
 // 0 in shadow, 1 in sunlight
-float shadowAmount(vec3 position, vec3 normal) {
+float mapShadow(vec3 position, vec3 normal) {
 	if (shadowsOn == 0.0)
 		return 1.0;
 
@@ -133,6 +137,13 @@ float shadowAmount(vec3 position, vec3 normal) {
 
 	vec3 farProj = (lightSpaceMatrices[1] * vec4(position, 1.0)).xyz * 0.5 + 0.5;
 	return min(droneLit, shadowTest(shadowMaps[1], farProj, farShadowBias * slope));
+}
+
+// Same for the surface seen at this pixel, ray traced if turned on
+float shadowAmount(vec3 position, vec3 normal) {
+	if (tracedShadows == 1.0)
+		return texelFetch(softShadowTexture, ivec2(gl_FragCoord.xy), 0).r;
+	return mapShadow(position, normal);
 }
 
 // Lean a normal by the red and green of a normal map

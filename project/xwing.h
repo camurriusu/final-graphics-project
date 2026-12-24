@@ -23,9 +23,13 @@ struct XWing {
 	GLuint modelMatrixID;
 	GLuint programID;
 
+	GLuint depthProgramID;
+	GLuint depthMvpMatrixID;
+
 	void initialize();
 	void startFlight(const Drone &drone, float azimuth);
 	void update(const Drone &drone, float azimuth, float deltaTime);
+	void renderDepth(const glm::mat4 &cameraMatrix) const;
 	void render(const glm::mat4 &cameraMatrix, const Lighting &lighting) const;
 	void cleanup() const;
 };
