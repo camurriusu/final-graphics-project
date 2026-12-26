@@ -52,8 +52,8 @@ void SoftShadows::render(const GLuint depthTexture, const glm::mat4 &projectionM
 
 	glBindFramebuffer(GL_FRAMEBUFFER, FBO);
 	glUseProgram(programID);
-	const glm::mat4 screenToWorld = glm::inverse(projectionMatrix * viewMatrix);
-	glUniformMatrix4fv(glGetUniformLocation(programID, "screenToWorld"), 1, GL_FALSE, &screenToWorld[0][0]);
+	glUniformMatrix4fv(glGetUniformLocation(programID, "projection"), 1, GL_FALSE, &projectionMatrix[0][0]);
+	glUniformMatrix4fv(glGetUniformLocation(programID, "view"), 1, GL_FALSE, &viewMatrix[0][0]);
 	SetUniform(programID, "sunSize", std::tan(glm::radians(settings.sunRadius)));
 	SetUniform(programID, "raysPerPixel", settings.shadowRays);
 	lighting.setUniforms(programID);

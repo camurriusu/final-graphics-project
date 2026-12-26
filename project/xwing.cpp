@@ -39,6 +39,8 @@ void XWing::initialize() {
 	glUseProgram(programID);
 	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
 	glUniform1i(glGetUniformLocation(programID, "normalMap"), 1);
+	glUniform1i(glGetUniformLocation(programID, "materialMap"), 2);
+	SetUniform(programID, "hasSpecularColor", 0.0f);
 
 	flying = false;
 	timeLeft = randomWait();
@@ -117,8 +119,8 @@ void XWing::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) cons
 	glUniformMatrix4fv(modelMatrixID, 1, GL_FALSE, &modelMatrix[0][0]);
 	lighting.setUniforms(programID);
 
-	const GLuint textures[2] = {model.textureID, model.normalMapID};
-	BindTextures(textures, 2);
+	const GLuint textures[3] = {model.textureID, model.normalMapID, model.materialMapID};
+	BindTextures(textures, 3);
 	model.draw();
 }
 

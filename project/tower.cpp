@@ -37,6 +37,7 @@ void Towers::initialize(const GLuint snowTexture) {
 	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
 	glUniform1i(glGetUniformLocation(programID, "normalMap"), 1);
 	glUniform1i(glGetUniformLocation(programID, "snowTexture"), 2);
+	glUniform1i(glGetUniformLocation(programID, "materialMap"), 3);
 }
 
 // Check ground under the base, false if it is too steep or has ice
@@ -145,8 +146,8 @@ void Towers::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) con
 
 	lighting.setUniforms(programID);
 	SetUniform(programID, "snowBrightness", settings.snowBrightness);
-	const GLuint textures[3] = {model.textureID, model.normalMapID, snowTextureID};
-	BindTextures(textures, 3);
+	const GLuint textures[4] = {model.textureID, model.normalMapID, snowTextureID, model.materialMapID};
+	BindTextures(textures, 4);
 
 	for (const auto &square : squares) {
 		const Tower &tower = square.second;

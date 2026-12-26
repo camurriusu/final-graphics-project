@@ -4,7 +4,8 @@ in vec2 uv;
 out float sunlight;
 
 uniform sampler2D depthTexture;
-uniform mat4 screenToWorld;
+uniform mat4 projection;
+uniform mat4 view;
 
 // Radius of the sun, seen from 1 unit away
 uniform float sunSize;
@@ -19,13 +20,19 @@ void main() {
 		return;
 	}
 
-	// Position in the world, rebuilt from depth
-	vec4 position = screenToWorld * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
-	vec3 origin = position.xyz / position.w;
+	// Position seen from the camera, rebuilt from depth
+	float forward = projection[3][2] / (depth * 2.0 - 1.0 + projection[2][2]);
+	vec2 screen = uv * 2.0 - 1.0;
+	vec3 position = vec3(screen * forward / vec2(projection[0][0], projection[1][1]), -forward);
+
+	// Turn it into the world, the inverse of the whole camera matrix is too inexact and made shadows flicker
+	vec3 origin = cameraPosition + transpose(mat3(view)) * position;
 	float travelled = distance(cameraPosition, origin);
 
 	// Start a little away from the surface, more at a distance where depth is less exact
-	origin += sunDirection * (0.05 + 0.002 * travelled);
+	// Following the normal too keeps surfaces the sun only grazes from flickering
+	vec3 normal = normalize(cross(dFdx(origin), dFdy(origin)));
+	origin += (sunDirection + normal) * (0.05 + 0.002 * travelled);
 
 	// Directions across the sun
 	vec3 side = normalize(cross(sunDirection, vec3(0.0, 1.0, 0.0)));

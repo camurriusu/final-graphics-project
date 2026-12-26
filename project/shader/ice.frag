@@ -6,6 +6,8 @@ uniform sampler2D iceTexture;
 uniform sampler2D frostTexture;
 uniform sampler2D iceNormalMap;
 uniform sampler2D frostNormalMap;
+uniform sampler2D iceRoughnessMap;
+uniform sampler2D frostRoughnessMap;
 
 uniform float rayTracing;
 uniform float iceTileSize;
@@ -15,8 +17,6 @@ uniform float frostPatchSize;
 uniform float iceBumps;
 uniform float frostBumps;
 uniform float minReflection;
-uniform float highlightStrength;
-uniform float shininess;
 
 void main() {
 	// Mix two sizes of texture to hide repetition
@@ -43,17 +43,16 @@ void main() {
 	vec3 e = normalize(cameraPosition - worldPosition);
 	vec3 r = reflect(-e, n);
 	r.y = abs(r.y);
-	float facing = clamp(dot(n,e), 0.0, 1.0);	// rounding can go above 1, which breaks pow
-	float fresnel = minReflection + (1.0 - minReflection) * pow(1.0 - facing, 5.0);
+	vec3 fresnel = schlick(vec3(minReflection), dot(n, e));
 
 	// Frost is rough, so it reflects less
 	float smoothness = 1.0 - 0.8 * frostAmount;
 	vec3 reflection = rayTracing == 1.0 ? traceColor(worldPosition, r, distance(cameraPosition, worldPosition)) : skyColor(r);
 	v = mix(v, reflection, fresnel * smoothness);
 
-	// Sun highlight (Blinn-Phong)
-	vec3 h = normalize(sunDirection + e);
-	v += shadow * sunIntensity * highlightStrength * pow(max(dot(n,h), 0.0), shininess) * smoothness;
+	// Sun highlight, reflecting the same share of light as the mirror
+	float roughness = mix(texture(iceRoughnessMap, uv).r, texture(frostRoughnessMap, uv).r, frostAmount);
+	v += specularLight(vec3(minReflection), roughness, n, worldPosition, shadow) * smoothness;
 
 	// Tone mapped after bloom
 	finalColor = applyFog(v, worldPosition);

@@ -35,6 +35,7 @@ void Boulders::initialize(const GLuint snowTexture) {
 	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
 	glUniform1i(glGetUniformLocation(programID, "normalMap"), 1);
 	glUniform1i(glGetUniformLocation(programID, "snowTexture"), 2);
+	glUniform1i(glGetUniformLocation(programID, "materialMap"), 3);
 }
 
 // Place groups of boulders in a chunk
@@ -147,8 +148,8 @@ void Boulders::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) c
 				continue;
 
 			const Model &model = models[boulder.model];
-			const GLuint textures[3] = {model.textureID, model.normalMapID, snowTextureID};
-			BindTextures(textures, 3);
+			const GLuint textures[4] = {model.textureID, model.normalMapID, snowTextureID, model.materialMapID};
+			BindTextures(textures, 4);
 
 			const glm::mat4 mvp = cameraMatrix * boulder.modelMatrix;
 			glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);

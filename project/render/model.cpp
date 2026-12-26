@@ -138,15 +138,22 @@ void Model::initialize(const tinygltf::Model &model, const int meshIndex) {
 
 	const tinygltf::Material &material = model.materials[primitive.material];
 	int colorTexture = material.pbrMetallicRoughness.baseColorTexture.index;
+	int materialTexture = material.pbrMetallicRoughness.metallicRoughnessTexture.index;
+	GLint materialFormat = GL_RGB;
 
-	// Models from Sketchfab can keep their colour in this extension instead
+	// Models from Sketchfab can keep their colour and specular map in this extension instead
 	const auto extension = material.extensions.find("KHR_materials_pbrSpecularGlossiness");
-	if (extension != material.extensions.end())
+	if (extension != material.extensions.end()) {
 		colorTexture = extension->second.Get("diffuseTexture").Get("index").GetNumberAsInt();
+		if (extension->second.Has("specularGlossinessTexture"))
+			materialTexture = extension->second.Get("specularGlossinessTexture").Get("index").GetNumberAsInt();
+		materialFormat = GL_SRGB_ALPHA;
+	}
 
 	textureID = LoadModelTexture(model, colorTexture, GL_SRGB_ALPHA);
 	normalMapID = LoadModelTexture(model, material.normalTexture.index, GL_RGB);
 	emissiveID = LoadModelTexture(model, material.emissiveTexture.index, GL_SRGB);
+	materialMapID = LoadModelTexture(model, materialTexture, materialFormat);
 }
 
 void Model::draw() const {
@@ -162,4 +169,5 @@ void Model::cleanup() const {
 	glDeleteTextures(1, &textureID);
 	glDeleteTextures(1, &normalMapID);
 	glDeleteTextures(1, &emissiveID);
+	glDeleteTextures(1, &materialMapID);
 }

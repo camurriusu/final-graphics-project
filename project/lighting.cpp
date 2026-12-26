@@ -107,6 +107,9 @@ void Lighting::setUniforms(const GLuint programID) const {
 	glUniform3fv(glGetUniformLocation(programID, "sunIntensity"), 1, &settings.sunColor[0]);
 	glUniform3fv(glGetUniformLocation(programID, "ambient"), 1, &settings.skyLight[0]);
 	glUniform3fv(glGetUniformLocation(programID, "cameraPosition"), 1, &cameraPosition[0]);
+	SetUniform(programID, "specularIntensity", settings.specularIntensity);
+	SetUniform(programID, "schlickFresnel", settings.schlickFresnel);
+	SetUniform(programID, "smithGeometry", settings.smithGeometry);
 	SetUniform(programID, "fogDistance", settings.viewDistance);
 	SetUniform(programID, "fogFade", settings.fogLength);
 	SetUniform(programID, "fogColorHeight", settings.fogColorHeight);

@@ -28,6 +28,9 @@ struct Model {
 	GLuint normalMapID;
 	GLuint emissiveID;
 
+	// Roughness and metal, or specular colour and glossiness, depending on the file
+	GLuint materialMapID;
+
 	GLsizei indexCount;
 	GLenum indexType;
 	size_t indexOffset;

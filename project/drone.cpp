@@ -71,6 +71,8 @@ void Drone::initialize() {
 	glUseProgram(programID);
 	glUniform1i(glGetUniformLocation(programID, "textureSampler"), 0);
 	glUniform1i(glGetUniformLocation(programID, "normalMap"), 1);
+	glUniform1i(glGetUniformLocation(programID, "materialMap"), 2);
+	SetUniform(programID, "hasSpecularColor", 1.0f);
 
 	glUseProgram(flameProgramID);
 	glUniform1i(glGetUniformLocation(flameProgramID, "textureSampler"), 0);
@@ -145,8 +147,8 @@ void Drone::render(const glm::mat4 &cameraMatrix, const Lighting &lighting) cons
 
 	lighting.setUniforms(programID);
 
-	const GLuint textures[2] = {model.textureID, model.normalMapID};
-	BindTextures(textures, 2);
+	const GLuint textures[3] = {model.textureID, model.normalMapID, model.materialMapID};
+	BindTextures(textures, 3);
 
 	const glm::mat4 mvp = cameraMatrix * modelMatrix;
 	glUniformMatrix4fv(mvpMatrixID, 1, GL_FALSE, &mvp[0][0]);

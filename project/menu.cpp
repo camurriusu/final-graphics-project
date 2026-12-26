@@ -67,6 +67,11 @@ void Menu::initialize() {
 			{"Ambient light (blue)", &settings.skyLight.b, NUMBER, 0, 1, 0.05f, 0, ANY},
 			{"Flame intensity", &settings.flameBrightness, NUMBER, 0, 20, 0.5f, 0, ANY},
 			{"Boost flame intensity", &settings.boostFlameBrightness, NUMBER, 0, 20, 0.5f, 0, ANY}}},
+		{"Specular highlights", false, {
+			{"Model intensity", &settings.specularIntensity, NUMBER, 0, 5, 0.1f, 0, ANY},
+			{"Ice intensity", &settings.iceSpecularIntensity, NUMBER, 0, 5, 0.1f, 0, ANY},
+			{"Schlick Fresnel term", &settings.schlickFresnel, SWITCH, 0, 1, 1, 0, 1},
+			{"Smith geometry term", &settings.smithGeometry, SWITCH, 0, 1, 1, 0, 1}}},
 		{"Fog", false, {
 			{"Start distance", &settings.viewDistance, NUMBER, 0, 1500, 50, 0, 3000},
 			{"Transition length", &settings.fogLength, NUMBER, 50, 500, 50, 1, 1000},
@@ -97,7 +102,7 @@ void Menu::initialize() {
 			{"Brightness threshold", &settings.bloomThreshold, NUMBER, 0, 10, 0.1f, 0, ANY},
 			{"Blur iterations", &settings.bloomPasses, NUMBER, 0, 10, 1, 0, 30}}},
 		{"Ray tracing", false, {
-			{"Ice reflections", &settings.tracedReflections, SWITCH, 0, 1, 1, 0, 1},
+			{"Ice mirror reflections", &settings.tracedReflections, SWITCH, 0, 1, 1, 0, 1},
 			{"Soft shadows", &settings.tracedShadows, SWITCH, 0, 1, 1, 0, 1},
 			{"Sun radius (deg)", &settings.sunRadius, NUMBER, 0, 5, 0.1f, 0, 45},
 			{"Shadow rays per pixel", &settings.shadowRays, NUMBER, 1, 8, 1, 1, 64}}},
@@ -140,7 +145,7 @@ void Menu::initialize() {
 			{"Placement area ratio", &settings.towerSquarePart, NUMBER, 0.1f, 1, 0.05f, 0, 1, true}}},
 		{"X-wing", false, {
 			// Has to be faster than the boosting drone to reach it
-			{"Speed", &settings.xwingSpeed, NUMBER, 250, 600, 10, 250, 10000},
+			{"Speed", &settings.xwingSpeed, NUMBER, 250, 600, 10, 0, 10000},
 			{"Length", &settings.xwingLength, NUMBER, 5, 100, 5, 0.1f, ANY},
 			{"Min flight delay (s)", &settings.xwingMinWait, NUMBER, 0, 300, 5, 0, ANY},
 			{"Max flight delay (s)", &settings.xwingMaxWait, NUMBER, 0, 300, 5, 0, ANY},
@@ -153,9 +158,7 @@ void Menu::initialize() {
 			{"Frost variation scale", &settings.frostPatchSize, NUMBER, 5, 200, 5, 0.01f, ANY},
 			{"Ice normal strength", &settings.iceBumps, NUMBER, 0, 0.3f, 0.01f, -ANY, ANY},
 			{"Frost normal strength", &settings.frostBumps, NUMBER, 0, 10, 0.1f, -ANY, ANY},
-			{"Min reflectivity", &settings.iceReflection, NUMBER, 0, 1, 0.05f, 0, 1},
-			{"Specular intensity", &settings.iceHighlight, NUMBER, 0, 20, 0.5f, 0, ANY},
-			{"Specular exponent", &settings.iceShininess, NUMBER, 100, 5000, 100, 1, ANY}}},
+			{"Mirror/highlight F0", &settings.iceReflection, NUMBER, 0, 1, 0.05f, 0, 1}}},
 	};
 
 	// Settings keep the value they start with as their default

@@ -10,6 +10,8 @@ static const TextureFile TEXTURE_FILES[ICE_TEXTURES] = {
 	{"frostTexture", "../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_BaseColor.png", GL_SRGB},
 	{"iceNormalMap", "../project/textures/ground_0031_2k_8WrVeG/ground_0031_normal_opengl_2k.png", GL_RGB},
 	{"frostNormalMap", "../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_Normal.png", GL_RGB, true},
+	{"iceRoughnessMap", "../project/textures/ground_0031_2k_8WrVeG/ground_0031_roughness_2k.jpg", GL_RED},
+	{"frostRoughnessMap", "../project/textures/Snow-Capped+Ice+2K_060525/Snow-Capped Ice 2K_Roughness.png", GL_RED},
 };
 
 void Ice::initialize() {
@@ -75,8 +77,9 @@ void Ice::render(const glm::mat4 &cameraMatrix, const Lighting &lighting, const 
 	SetUniform(programID, "iceBumps", settings.iceBumps);
 	SetUniform(programID, "frostBumps", settings.frostBumps);
 	SetUniform(programID, "minReflection", settings.iceReflection);
-	SetUniform(programID, "highlightStrength", settings.iceHighlight);
-	SetUniform(programID, "shininess", settings.iceShininess);
+
+	// Ice has its own setting, instead of the one from lighting
+	SetUniform(programID, "specularIntensity", settings.iceSpecularIntensity);
 
 	drawSquares(modelOffsetID, lighting, terrain);
 }

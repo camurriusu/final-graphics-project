@@ -17,6 +17,9 @@ struct Settings {
 	float sunSide = 79.579f;
 	glm::vec3 sunColor = glm::vec3(5.0f, 4.8f, 4.5f);
 	glm::vec3 skyLight = glm::vec3(0.3f, 0.35f, 0.45f);
+	float specularIntensity = 1.0f;
+	float schlickFresnel = 1.0f;
+	float smithGeometry = 1.0f;
 	float flameBrightness = 2.0f;
 	float boostFlameBrightness = 8.0f;
 
@@ -49,8 +52,8 @@ struct Settings {
 
 	// Bloom
 	float bloom = 1.0f;
-	float bloomStrength = 1.6f;
-	float bloomThreshold = 2.0f;
+	float bloomStrength = 1.0f;
+	float bloomThreshold = 3.0f;
 	float bloomPasses = 4.0f;
 
 	// Ray tracing, sun radius in degrees
@@ -123,9 +126,8 @@ struct Settings {
 	float frostPatchSize = 30.0f;
 	float iceBumps = 0.05f;
 	float frostBumps = 3.4f;
-	float iceReflection = 0.3f;
-	float iceHighlight = 4.0f;
-	float iceShininess = 1400.0f;
+	float iceReflection = 0.018f;
+	float iceSpecularIntensity = 1.0f;
 
 	// Everything is hidden by fog from here
 	float fogEnd() const { return viewDistance + fogLength; }

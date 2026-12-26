@@ -8,7 +8,7 @@ struct TextureFile {
 	const char *samplerName;
 	const char *path;
 
-	// GL_SRGB for colours, GL_RGB for normal maps, GL_RED for height maps
+	// GL_SRGB for colours, GL_RGB for normal maps, GL_RED for height and roughness maps
 	GLint format;
 
 	// Convert DirectX normal map to OpenGL
