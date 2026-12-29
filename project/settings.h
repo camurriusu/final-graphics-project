@@ -71,6 +71,9 @@ struct Settings {
 	float valleyFlatness = 2.0f;
 	float iceHeight = 10.0f;
 
+	// Outdated chunks made again each frame, more is faster but makes frames slower
+	float chunkRemakes = 4.0f;
+
 	// Terrain surface
 	float rockSteepness = 0.15f;
 	float rockEdgeWidth = 0.04f;

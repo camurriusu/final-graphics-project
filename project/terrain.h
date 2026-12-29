@@ -15,9 +15,6 @@ constexpr int CHUNK_CELLS = 50;
 constexpr float CELL_SIZE = 2.0f;
 constexpr float CHUNK_SIZE = CHUNK_CELLS * CELL_SIZE;
 
-// Outdated chunks made again each frame, more is faster but makes frames slower
-constexpr int REMAKES_PER_FRAME = 4;
-
 constexpr int TERRAIN_TEXTURES = 11;
 
 // Position in textureIDs, also used on boulders

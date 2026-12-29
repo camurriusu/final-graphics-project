@@ -113,7 +113,8 @@ void Menu::initialize() {
 			{"Octave persistence", &settings.octaveStrength, NUMBER, 0, 0.7f, 0.05f, 0, 1, TERRAIN},
 			{"Octave lacunarity", &settings.octaveScale, NUMBER, 1, 3, 0.1f, 0, ANY, TERRAIN},
 			{"Height exponent", &settings.valleyFlatness, NUMBER, 0.5f, 5, 0.1f, 0, ANY, TERRAIN},
-			{"Ice level", &settings.iceHeight, NUMBER, 0, 60, 1, -ANY, ANY, MODELS}}},
+			{"Ice level", &settings.iceHeight, NUMBER, 0, 60, 1, -ANY, ANY, MODELS},
+			{"Chunk updates/frame", &settings.chunkRemakes, NUMBER, 1, 32, 1, 1, 10000}}},
 		{"Terrain materials", false, {
 			{"Rock slope threshold", &settings.rockSteepness, NUMBER, 0, 0.5f, 0.01f, 0, 1},
 			{"Rock blend width", &settings.rockEdgeWidth, NUMBER, 0, 0.3f, 0.01f, 0.0001f, ANY},

@@ -217,6 +217,7 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 	}
 
 	// Make all missing chunks, but only a few outdated ones, closest rings first
+	const int maxRemakes = int(settings.chunkRemakes);
 	int remade = 0;
 	for (int ring = 0; ring <= rings; ++ring) {
 		for (int z = -ring; z <= ring; ++z) {
@@ -229,7 +230,7 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 					continue;
 
 				if (chunks.count(key) == 1) {
-					if (!chunks[key].outdated || remade == REMAKES_PER_FRAME)
+					if (!chunks[key].outdated || remade == maxRemakes)
 						continue;
 					chunks[key].cleanup();
 					++remade;
@@ -241,7 +242,7 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 	}
 
 	// No outdated chunks left
-	if (remaking && remade < REMAKES_PER_FRAME) {
+	if (remaking && remade < maxRemakes) {
 		remaking = false;
 		setHeightScale(settings.hillHeight);
 	}
