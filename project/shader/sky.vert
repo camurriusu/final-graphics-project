@@ -15,6 +15,8 @@ void main() {
 	// Transform vertex
 	gl_Position = MVP * vec4(vertexPosition, 1);
 
+	gl_Position.z = 0.0;
+
 	// Pass UV to the fragment shader
 	uv = vertexUV;
 
