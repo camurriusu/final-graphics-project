@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <vector>
 
@@ -49,6 +50,8 @@ float terrainHeight(float x, float z) {
 }
 
 void TerrainChunk::initialize(const int chunkX, const int chunkZ, const GLuint indexBufferID) {
+	outdated = false;
+
 	// Heights, with one extra point on each side for normals
 	constexpr int side = CHUNK_CELLS + 3;
 	heights.resize(side * side);
@@ -150,6 +153,8 @@ void Terrain::initialize() {
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	heightMapChunks = 0;
+	heightScale = settings.hillHeight;
+	remaking = false;
 }
 
 // Distance from camera to closest point of a chunk
@@ -189,7 +194,6 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 	const int cameraX = static_cast<int>(std::floor(cameraPosition.x / CHUNK_SIZE));
 	const int cameraZ = static_cast<int>(std::floor(cameraPosition.z / CHUNK_SIZE));
 	const int rings = static_cast<int>(loadDistance() / CHUNK_SIZE) + 1;
-	heightScale = settings.hillHeight;
 
 	// Delete first, chunks out of range would share a place in the height map with new ones
 	for (auto it = chunks.begin(); it != chunks.end();) {
@@ -212,15 +216,54 @@ void Terrain::update(const glm::vec3 &cameraPosition) {
 			uploadHeights(chunk.first.first, chunk.first.second, chunk.second);
 	}
 
-	for (int z = cameraZ - rings; z <= cameraZ + rings; ++z) {
-		for (int x = cameraX - rings; x <= cameraX + rings; ++x) {
-			const std::pair<int, int> key(x, z);
-			if (chunkDistance(x, z, cameraPosition) < loadDistance() && chunks.count(key) == 0) {
-				chunks[key].initialize(x, z, indexBufferID);
-				uploadHeights(x, z, chunks[key]);
+	// Make all missing chunks, but only a few outdated ones, closest rings first
+	int remade = 0;
+	for (int ring = 0; ring <= rings; ++ring) {
+		for (int z = -ring; z <= ring; ++z) {
+			for (int x = -ring; x <= ring; ++x) {
+				if (std::max(std::abs(x), std::abs(z)) != ring)
+					continue;
+
+				const std::pair<int, int> key(cameraX + x, cameraZ + z);
+				if (chunkDistance(key.first, key.second, cameraPosition) >= loadDistance())
+					continue;
+
+				if (chunks.count(key) == 1) {
+					if (!chunks[key].outdated || remade == REMAKES_PER_FRAME)
+						continue;
+					chunks[key].cleanup();
+					++remade;
+				}
+				chunks[key].initialize(key.first, key.second, indexBufferID);
+				uploadHeights(key.first, key.second, chunks[key]);
 			}
 		}
 	}
+
+	// No outdated chunks left
+	if (remaking && remade < REMAKES_PER_FRAME) {
+		remaking = false;
+		setHeightScale(settings.hillHeight);
+	}
+}
+
+// Make all chunks again after a setting changed, the old ones stay until update replaces them
+void Terrain::remake() {
+	for (auto &chunk : chunks)
+		chunk.second.outdated = true;
+	remaking = true;
+
+	// Old and new hills both have to fit in the height map
+	if (std::abs(settings.hillHeight) > std::abs(heightScale))
+		setHeightScale(settings.hillHeight);
+}
+
+void Terrain::setHeightScale(const float scale) {
+	if (scale == heightScale)
+		return;
+	heightScale = scale;
+	for (const auto &chunk : chunks)
+		uploadHeights(chunk.first.first, chunk.first.second, chunk.second);
 }
 
 // Copy heights of a chunk into its place in the height map, which repeats
@@ -239,7 +282,7 @@ void Terrain::uploadHeights(const int chunkX, const int chunkZ, const TerrainChu
 	glTexSubImage2D(GL_TEXTURE_2D, 0, x * CHUNK_CELLS, z * CHUNK_CELLS, CHUNK_CELLS, CHUNK_CELLS, GL_RED, GL_FLOAT, scaled.data());
 }
 
-// Delete all chunks, update makes them again
+// Delete all chunks
 void Terrain::clear() {
 	for (const auto &chunk : chunks)
 		chunk.second.cleanup();

@@ -49,7 +49,7 @@ static std::string numberText(const float value) {
 
 void Menu::initialize() {
 	// Name, value, type, start and end of the slider, step, lowest and highest that can be typed,
-	// whether terrain has to be made again. Lowest is just above 0 where a value is divided by
+	// what has to be made again. Lowest is just above 0 where a value is divided by
 	sections = {
 		{"Camera", false, {
 			{"Field of view (deg)", &settings.fieldOfView, NUMBER, 20, 120, 1, 5, 170},
@@ -107,13 +107,13 @@ void Menu::initialize() {
 			{"Sun radius (deg)", &settings.sunRadius, NUMBER, 0, 5, 0.1f, 0, 45},
 			{"Shadow rays per pixel", &settings.shadowRays, NUMBER, 1, 8, 1, 1, 64}}},
 		{"Terrain generation", false, {
-			{"Base noise scale", &settings.hillWidth, NUMBER, 100, 1000, 10, 1, ANY, true},
-			{"Max hill height", &settings.hillHeight, NUMBER, 0, 400, 10, -ANY, ANY, true},
-			{"Noise octaves", &settings.octaves, NUMBER, 1, 8, 1, 1, 10, true},
-			{"Octave persistence", &settings.octaveStrength, NUMBER, 0, 0.7f, 0.05f, 0, 1, true},
-			{"Octave lacunarity", &settings.octaveScale, NUMBER, 1, 3, 0.1f, 0, ANY, true},
-			{"Height exponent", &settings.valleyFlatness, NUMBER, 0.5f, 5, 0.1f, 0, ANY, true},
-			{"Ice level", &settings.iceHeight, NUMBER, 0, 60, 1, -ANY, ANY, true}}},
+			{"Base noise scale", &settings.hillWidth, NUMBER, 100, 1000, 10, 1, ANY, TERRAIN},
+			{"Max hill height", &settings.hillHeight, NUMBER, 0, 400, 10, -ANY, ANY, TERRAIN},
+			{"Noise octaves", &settings.octaves, NUMBER, 1, 8, 1, 1, 10, TERRAIN},
+			{"Octave persistence", &settings.octaveStrength, NUMBER, 0, 0.7f, 0.05f, 0, 1, TERRAIN},
+			{"Octave lacunarity", &settings.octaveScale, NUMBER, 1, 3, 0.1f, 0, ANY, TERRAIN},
+			{"Height exponent", &settings.valleyFlatness, NUMBER, 0.5f, 5, 0.1f, 0, ANY, TERRAIN},
+			{"Ice level", &settings.iceHeight, NUMBER, 0, 60, 1, -ANY, ANY, MODELS}}},
 		{"Terrain materials", false, {
 			{"Rock slope threshold", &settings.rockSteepness, NUMBER, 0, 0.5f, 0.01f, 0, 1},
 			{"Rock blend width", &settings.rockEdgeWidth, NUMBER, 0, 0.3f, 0.01f, 0.0001f, ANY},
@@ -127,22 +127,22 @@ void Menu::initialize() {
 			{"Snow variation scale", &settings.snowPatchSize, NUMBER, 5, 200, 5, 0.01f, ANY},
 			{"Gravel shore height", &settings.shoreHeight, NUMBER, -3, 10, 0.5f, -ANY, ANY}}},
 		{"Boulders", false, {
-			{"Max groups per chunk", &settings.boulderGroups, NUMBER, 0, 10, 1, 0, 50, true},
-			{"Max group size", &settings.boulderGroupSize, NUMBER, 1, 10, 1, 0, 50, true},
-			{"Group radius", &settings.boulderGroupRadius, NUMBER, 0, 50, 5, 0, ANY, true},
-			{"Min length", &settings.boulderMinLength, NUMBER, 1, 50, 1, 0.1f, ANY, true},
-			{"Max length", &settings.boulderMaxLength, NUMBER, 1, 50, 1, 0.1f, ANY, true},
-			{"Max ground slope", &settings.boulderMaxSlope, NUMBER, 0, 1, 0.05f, 0, ANY, true},
+			{"Max groups per chunk", &settings.boulderGroups, NUMBER, 0, 10, 1, 0, 50, MODELS},
+			{"Max group size", &settings.boulderGroupSize, NUMBER, 1, 10, 1, 0, 50, MODELS},
+			{"Group radius", &settings.boulderGroupRadius, NUMBER, 0, 50, 5, 0, ANY, MODELS},
+			{"Min length", &settings.boulderMinLength, NUMBER, 1, 50, 1, 0.1f, ANY, MODELS},
+			{"Max length", &settings.boulderMaxLength, NUMBER, 1, 50, 1, 0.1f, ANY, MODELS},
+			{"Max ground slope", &settings.boulderMaxSlope, NUMBER, 0, 1, 0.05f, 0, ANY, MODELS},
 			{"Brightness", &settings.boulderBrightness, NUMBER, 0, 1, 0.05f, 0, ANY},
 			{"Normal map strength", &settings.boulderBumps, NUMBER, 0, 5, 0.1f, -ANY, ANY}}},
 		{"Watchtowers", false, {
-			{"Height", &settings.towerHeight, NUMBER, 10, 200, 5, 0.1f, ANY, true},
-			{"Mean spacing", &settings.towerDistance, NUMBER, 200, 1500, 50, 100, ANY, true},
-			{"Max ground slope", &settings.towerMaxSlope, NUMBER, 0, 0.5f, 0.01f, 0, ANY, true},
-			{"Max tilt (deg)", &settings.towerMaxTilt, NUMBER, 0, 15, 0.5f, 0, 30, true},
-			{"Footprint radius ratio", &settings.towerBaseRadius, NUMBER, 0, 1, 0.05f, 0, ANY, true},
-			{"Placement attempts", &settings.towerTries, NUMBER, 0, 200, 5, 0, 1000, true},
-			{"Placement area ratio", &settings.towerSquarePart, NUMBER, 0.1f, 1, 0.05f, 0, 1, true}}},
+			{"Height", &settings.towerHeight, NUMBER, 10, 200, 5, 0.1f, ANY, MODELS},
+			{"Mean spacing", &settings.towerDistance, NUMBER, 200, 1500, 50, 100, ANY, MODELS},
+			{"Max ground slope", &settings.towerMaxSlope, NUMBER, 0, 0.5f, 0.01f, 0, ANY, MODELS},
+			{"Max tilt (deg)", &settings.towerMaxTilt, NUMBER, 0, 15, 0.5f, 0, 30, MODELS},
+			{"Footprint radius ratio", &settings.towerBaseRadius, NUMBER, 0, 1, 0.05f, 0, ANY, MODELS},
+			{"Placement attempts", &settings.towerTries, NUMBER, 0, 200, 5, 0, 1000, MODELS},
+			{"Placement area ratio", &settings.towerSquarePart, NUMBER, 0.1f, 1, 0.05f, 0, 1, MODELS}}},
 		{"X-wing", false, {
 			// Has to be faster than the boosting drone to reach it
 			{"Speed", &settings.xwingSpeed, NUMBER, 250, 600, 10, 0, 10000},
@@ -352,8 +352,8 @@ void Menu::mousePressed() {
 
 void Menu::mouseReleased() {
 	// Making the terrain is slow, so wait until the slider is let go
-	if (draggingSlider && selectedSetting()->changesTerrain)
-		terrainChanged = true;
+	if (draggingSlider)
+		remake = std::max(remake, selectedSetting()->remake);
 	draggingSlider = false;
 	draggingScrollbar = false;
 }
@@ -384,8 +384,8 @@ Setting *Menu::selectedSetting() {
 void Menu::setValue(Setting &setting, const float value) {
 	*setting.value = glm::clamp(value, setting.lowest, setting.highest);
 	changed = true;
-	if (setting.changesTerrain && !draggingSlider)
-		terrainChanged = true;
+	if (!draggingSlider)
+		remake = std::max(remake, setting.remake);
 	outdated = true;
 }
 

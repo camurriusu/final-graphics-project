@@ -10,6 +10,9 @@
 
 enum SettingType { SWITCH, NUMBER };
 
+// What has to be made again after a change, TERRAIN includes the models standing on it
+enum Remake { NOTHING, MODELS, TERRAIN };
+
 // Limit for numbers that can be anything
 constexpr float ANY = std::numeric_limits<float>::max();
 
@@ -24,8 +27,7 @@ struct Setting {
 	float lowest;
 	float highest;
 
-	// Hills and boulders have to be made again after a change
-	bool changesTerrain;
+	Remake remake;
 
 	float defaultValue;
 };
@@ -44,7 +46,7 @@ struct Menu {
 
 	// Set when a value changes, main.cpp turns them off again
 	bool changed;
-	bool terrainChanged;
+	Remake remake;
 
 	// Lines that can be scrolled to: section and setting number, or -1 for the section's own line
 	std::vector<glm::ivec2> rows;

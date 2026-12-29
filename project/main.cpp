@@ -186,15 +186,16 @@ int main() {
 		glm::mat4 vp = projectionMatrix * viewMatrix;
 
 		// Apply changes from the menu
-		if (menu.terrainChanged) {
-			terrain.clear();
+		if (menu.remake == TERRAIN)
+			terrain.remake();
+		if (menu.remake != NOTHING) {
 			boulders.clear();
 			towers.clear();
 		}
-		if (menu.changed || menu.terrainChanged)
+		if (menu.changed || menu.remake != NOTHING || terrain.remaking)
 			lighting.redrawShadowMaps();
 		menu.changed = false;
-		menu.terrainChanged = false;
+		menu.remake = NOTHING;
 
 		// Making new terrain is slow, so wait until a slider is let go
 		if (!menu.draggingSlider) {

@@ -15,6 +15,9 @@ constexpr int CHUNK_CELLS = 50;
 constexpr float CELL_SIZE = 2.0f;
 constexpr float CHUNK_SIZE = CHUNK_CELLS * CELL_SIZE;
 
+// Outdated chunks made again each frame, more is faster but makes frames slower
+constexpr int REMAKES_PER_FRAME = 4;
+
 constexpr int TERRAIN_TEXTURES = 11;
 
 // Position in textureIDs, also used on boulders
@@ -40,6 +43,9 @@ struct TerrainChunk {
 	// For ray tracing
 	std::vector<float> heights;
 
+	// Made with old settings
+	bool outdated;
+
 	void initialize(int chunkX, int chunkZ, GLuint indexBufferID);
 	void draw(GLsizei indexCount) const;
 	void cleanup() const;
@@ -59,6 +65,9 @@ struct Terrain {
 	int heightMapChunks;
 	float heightScale;
 
+	// Some chunks are still outdated
+	bool remaking;
+
 	GLuint mvpMatrixID;
 	GLuint programID;
 
@@ -67,7 +76,9 @@ struct Terrain {
 
 	void initialize();
 	void update(const glm::vec3 &cameraPosition);
+	void remake();
 	void clear();
+	void setHeightScale(float scale);
 	void uploadHeights(int chunkX, int chunkZ, const TerrainChunk &chunk) const;
 	void setMaterialUniforms(GLuint programID) const;
 	void renderDepth(const glm::mat4 &lightMatrix) const;
