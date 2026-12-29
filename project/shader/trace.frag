@@ -208,6 +208,29 @@ vec3 layerColor(int layer, vec2 uv, float size, float distance) {
 	return textureLod(colorTextures, vec3(uv, layer), level).rgb;
 }
 
+// Terrain texture with tiles rotated and blended like in terrain.frag
+vec3 groundColor(int layer, vec2 uv, float distance) {
+	vec3 color = vec3(0.0);
+	vec2 blend = smoothstep(0.2, 0.8, fract(uv));
+	for (int i = 0; i < 4; ++i) {
+		vec2 corner = vec2(i % 2, i / 2);
+		vec2 weight = mix(1.0 - blend, blend, corner);
+		if (weight.x * weight.y == 0.0)
+			continue;
+
+		float angle = random(floor(uv) + corner) * 2.0 * PI;
+		mat2 rotation = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+		color += weight.x * weight.y * layerColor(layer, rotation * uv, tileSize, distance);
+	}
+	return color;
+}
+
+// Add a ground texture to the mix, skipping ones that can't be seen here
+void addGround(int layer, vec2 uv, float distance, vec3 brightness, float amount, inout vec3 color) {
+	if (amount > 0.0)
+		color += amount * brightness * groundColor(layer, uv, distance);
+}
+
 // Same materials as terrain.frag, without the small details
 vec3 terrainColor(vec3 position, out vec3 normal, float distance) {
 	float left = terrainHeight(position.xz - vec2(CELL_SIZE, 0.0));
@@ -218,19 +241,23 @@ vec3 terrainColor(vec3 position, out vec3 normal, float distance) {
 
 	// The array is for colours, so undo its gamma to get the height
 	vec2 uv = position.xz / tileSize;
-	float rockHeight = pow(layerColor(ROCK_HEIGHT_LAYER, uv, tileSize, distance).r, 1.0 / 2.2) - ROCK_AVERAGE_HEIGHT;
+	float rockHeight = pow(groundColor(ROCK_HEIGHT_LAYER, uv, distance).r, 1.0 / 2.2) - ROCK_AVERAGE_HEIGHT;
 
 	float steepness = 1.0 - normal.y + rockHeight * edgeRoughness;
 	float rock = smoothstep(rockSteepness - rockEdgeWidth * 0.5, rockSteepness + rockEdgeWidth * 0.5, steepness);
 	float aboveIce = position.y - iceHeight + (noise(position.xz / SHORE_PATCH_SIZE) - 0.5) * 2.0 + rockHeight * 3.0;
-	float gravel = 1.0 - smoothstep(shoreHeight - 0.3, shoreHeight + 0.3, aboveIce);
+	float gravel = (1.0 - rock) * (1.0 - smoothstep(shoreHeight - 0.3, shoreHeight + 0.3, aboveIce));
 	float darkRock = smoothstep(0.4, 0.6, noise(position.xz / rockPatchSize));
 	float snowFloor = smoothstep(0.3, 0.7, noise(position.xz / snowPatchSize));
+	float snow = 1.0 - rock - gravel;
 
-	vec3 rockColor = mix(layerColor(0, uv, tileSize, distance), layerColor(1, uv, tileSize, distance) * DARK_ROCK_TINT, darkRock) * rockBrightness;
-	vec3 snowColor = mix(layerColor(2, uv, tileSize, distance), layerColor(3, uv, tileSize, distance) * SNOW_FLOOR_TINT, snowFloor) * snowBrightness;
-	vec3 gravelColor = layerColor(4, uv, tileSize, distance) * gravelBrightness;
-	return mix(mix(snowColor, gravelColor, gravel), rockColor, rock);
+	vec3 color = vec3(0.0);
+	addGround(0, uv, distance, vec3(rockBrightness), rock * (1.0 - darkRock), color);
+	addGround(1, uv, distance, rockBrightness * DARK_ROCK_TINT, rock * darkRock, color);
+	addGround(2, uv, distance, vec3(snowBrightness), snow * (1.0 - snowFloor), color);
+	addGround(3, uv, distance, snowBrightness * SNOW_FLOOR_TINT, snow * snowFloor, color);
+	addGround(4, uv, distance, vec3(gravelBrightness), gravel, color);
+	return color;
 }
 
 // Blend a value stored for the three corners of a triangle
